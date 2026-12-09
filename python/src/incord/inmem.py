@@ -18,6 +18,7 @@ class InmemClient:
         api_key: Optional[str] = None,
         bearer_token: Optional[str] = None,
         timeout: float = 30.0,
+        max_retries: int = 2,
         headers: Optional[Mapping[str, str]] = None,
     ) -> None:
         self._http = HttpTransport(
@@ -25,6 +26,7 @@ class InmemClient:
             api_key=api_key,
             bearer_token=bearer_token,
             timeout=timeout,
+            max_retries=max_retries,
             headers=headers,
         )
 

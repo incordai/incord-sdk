@@ -1,4 +1,4 @@
-"""Unit tests for the thin Python Incord SDK (Inmem + Insi + SHA-256 binary verifier)."""
+"""Unit tests for the thin Python Incord SDK (Inmem, Insi, Inveda, Incode + retries + SHA-256 verifier)."""
 
 from __future__ import annotations
 
@@ -15,16 +15,22 @@ from pathlib import Path
 
 from incord import (
     BinarySpec,
+    IncordAuthenticationError,
     IncordBinaryError,
     IncordClient,
-    IncordHttpError,
+    IncordNotFoundError,
+    IncordRateLimitError,
+    IncordValidationError,
+    InvedaClient,
     ensure_binary,
 )
 from incord.binary import archive_name, executable_name, rust_target
+from incord.incode import parse_incode_task_result
 
 
-class _MockInmemHandler(http.server.BaseHTTPRequestHandler):
+class _MockIncordHandler(http.server.BaseHTTPRequestHandler):
     received: list[dict] = []
+    flaky_hits: int = 0
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         return
@@ -39,11 +45,16 @@ class _MockInmemHandler(http.server.BaseHTTPRequestHandler):
                 "path": self.path,
                 "api_key": self.headers.get("X-API-Key"),
                 "auth": self.headers.get("Authorization"),
+                "ua": self.headers.get("User-Agent"),
                 "body": body,
             }
         )
 
         if self.path == "/v1/memory/health":
+            if self.headers.get("X-Test-Flaky") == "1" and _MockIncordHandler.flaky_hits == 0:
+                _MockIncordHandler.flaky_hits += 1
+                self._json(429, {"error": "rate limit hit"}, extra_headers={"Retry-After": "0"})
+                return
             self._json(200, {"ok": True, "service": "inmem", "version": "1.0.7"})
             return
         if self.path == "/v1/memory/messages" and self.command == "POST":
@@ -61,13 +72,40 @@ class _MockInmemHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/memory/tools/context" and self.command == "POST":
             self._json(200, {"rules": [], "facts": []})
             return
+        if self.path == "/v1/memory/research/categories":
+            self._json(200, {"context_categories": ["auto", "equity", "crypto"]})
+            return
+        if self.path == "/v1/memory/research/context" and self.command == "POST":
+            self._json(200, {"category": "equity", "rows": [{"title": "NVDA"}]})
+            return
+        if self.path == "/v1/search/extract" and self.command == "POST":
+            self._json(200, {"ok": True, "url": body["url"], "markdown": "# Clean"})
+            return
+        if self.path == "/v1/memory/agents/api-pool":
+            self._json(200, {"providers": ["anthropic", "gemini"]})
+            return
+        if self.path == "/v1/memory/agents/incode/credits":
+            self._json(200, {"providers": []})
+            return
+        if self.path == "/v1/memory/tools/unauthorized":
+            self._json(401, {"error": "invalid api key"})
+            return
+        if self.path == "/v1/memory/tools/missing":
+            self._json(404, {"error": "not_found"})
+            return
+        if self.path == "/v1/memory/tools/limited":
+            self._json(429, {"error": "too many requests"}, extra_headers={"Retry-After": "12"})
+            return
         self._json(400, {"error": "bad_request", "guide": "Pass a valid project id."})
 
-    def _json(self, code: int, payload: dict) -> None:
+    def _json(self, code: int, payload: dict, *, extra_headers: dict[str, str] | None = None) -> None:
         encoded = json.dumps(payload).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(encoded)))
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(encoded)
 
@@ -76,41 +114,76 @@ class _MockInmemHandler(http.server.BaseHTTPRequestHandler):
 
 
 class IncordSdkTests(unittest.TestCase):
-    def test_inmem_client_rest_contract_and_errors(self) -> None:
-        _MockInmemHandler.received = []
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockInmemHandler)
+    def test_http_engines_retries_and_typed_errors(self) -> None:
+        _MockIncordHandler.received = []
+        _MockIncordHandler.flaky_hits = 0
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockIncordHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             url = f"http://127.0.0.1:{server.server_address[1]}"
             client = IncordClient(base_url=url, api_key="k-123", bearer_token="tok-456")
+            client.inmem._http._default_headers["X-Test-Flaky"] = "1"
+            client.inmem._http._retry_base_delay = 0.01
 
+            # Retries once past simulated 429
             self.assertTrue(client.inmem.health()["ok"])
-            ing = client.inmem.ingest(role="user", content="Ship thin SDKs", cwd="/repo")
-            self.assertTrue(ing["stored"])
+            self.assertTrue(client.inmem.ingest(role="user", content="Ship thin SDKs", cwd="/repo")["stored"])
+            self.assertEqual(client.inmem.recall_index("thin sdk", top_k=3)["hits"][0]["conv_id"], "c-1")
+            self.assertEqual(client.inmem.commit_scan("/repo")["files"], [])
+            self.assertEqual(client.inmem.list_tools(compact=True)["tools"][0]["name"], "context")
 
-            hits = client.inmem.recall_index("thin sdk", top_k=3)
-            self.assertEqual(hits["hits"][0]["conv_id"], "c-1")
+            # Embedded Inveda
+            self.assertIn("equity", client.inveda.categories()["context_categories"])
+            self.assertEqual(client.inveda.context(query="NVDA", category="equity")["rows"][0]["title"], "NVDA")
 
-            scan = client.inmem.commit_scan("/repo")
-            self.assertEqual(scan["files"], [])
+            # Standalone Inveda
+            standalone = InvedaClient(mode="standalone", base_url=url)
+            self.assertEqual(standalone.extract("https://incord.ai/docs")["markdown"], "# Clean")
 
-            tools = client.inmem.list_tools(compact=True)
-            self.assertEqual(tools["tools"][0]["name"], "context")
+            # Incode HTTP pool
+            self.assertIn("anthropic", client.incode.api_pool()["providers"])
+            self.assertEqual(client.incode.credits()["providers"], [])
 
-            ctx = client.inmem.context("sdk design", cwd="/repo")
-            self.assertEqual(ctx["rules"], [])
+            self.assertEqual(_MockIncordHandler.received[0]["api_key"], "k-123")
+            self.assertEqual(_MockIncordHandler.received[0]["auth"], "Bearer tok-456")
+            self.assertTrue(str(_MockIncordHandler.received[0]["ua"]).startswith("incord-sdk-py/"))
 
-            self.assertEqual(_MockInmemHandler.received[0]["api_key"], "k-123")
-            self.assertEqual(_MockInmemHandler.received[0]["auth"], "Bearer tok-456")
-
-            with self.assertRaises(IncordHttpError) as ctx_err:
-                client.inmem.call_tool("missing_tool", {})
-            self.assertEqual(ctx_err.exception.status, 400)
+            # Typed errors
+            with self.assertRaises(IncordAuthenticationError):
+                client.inmem.call_tool("unauthorized", {})
+            with self.assertRaises(IncordNotFoundError):
+                client.inmem.call_tool("missing", {})
+            with self.assertRaises(IncordValidationError) as ctx_err:
+                client.inmem.call_tool("bad_tool", {})
             self.assertEqual(ctx_err.exception.guide, "Pass a valid project id.")
+
+            no_retry = IncordClient(base_url=url, max_retries=0)
+            with self.assertRaises(IncordRateLimitError) as rl_err:
+                no_retry.inmem.call_tool("limited", {})
+            self.assertEqual(rl_err.exception.retry_after_secs, 12.0)
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_parse_incode_task_result(self) -> None:
+        parsed = parse_incode_task_result(
+            {
+                "is_error": False,
+                "result": "Added tests",
+                "session_id": "sess-1",
+                "agent": "incode",
+                "model": "claude-sonnet-5-5",
+                "usage": {"input_tokens": 1200, "output_tokens": 340, "cache_read_tokens": 800},
+                "cost_usd": 0.014,
+                "duration_ms": 4200,
+                "served_by": ["inmem"],
+            }
+        )
+        self.assertFalse(parsed.is_error)
+        self.assertEqual(parsed.result, "Added tests")
+        self.assertEqual(parsed.usage.input_tokens, 1200)
+        self.assertEqual(parsed.cost_usd, 0.014)
 
     def test_binary_sha256_verification_and_atomic_install(self) -> None:
         tgt = rust_target()
@@ -133,14 +206,12 @@ class IncordSdkTests(unittest.TestCase):
                 tar.addfile(info, io.BytesIO(payload))
             real_hash = hashlib.sha256(archive_path.read_bytes()).hexdigest()
 
-            # Missing checksum -> rejected
             with self.assertRaises(IncordBinaryError):
                 ensure_binary(
                     BinarySpec("insi", "9.9.9", "incordai/insi", download_base=str(mirror), cache_dir=cache),
                     env={"PATH": ""},
                 )
 
-            # Tampered checksum -> rejected
             with self.assertRaises(IncordBinaryError):
                 ensure_binary(
                     BinarySpec(
@@ -154,7 +225,6 @@ class IncordSdkTests(unittest.TestCase):
                     env={"PATH": ""},
                 )
 
-            # Non-https URL -> rejected
             with self.assertRaises(IncordBinaryError):
                 ensure_binary(
                     BinarySpec(
@@ -168,7 +238,6 @@ class IncordSdkTests(unittest.TestCase):
                     env={"PATH": ""},
                 )
 
-            # Valid checksum -> atomically installed
             installed = ensure_binary(
                 BinarySpec(
                     "insi",

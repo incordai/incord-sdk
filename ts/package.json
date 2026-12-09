@@ -1,9 +1,10 @@
 {
   "name": "@incord/sdk",
   "version": "0.1.0",
-  "description": "Thin TypeScript/JavaScript SDK for Incord engines (Inmem, Insi, and upcoming Incode/Inveda) — zero engine source, SHA-256 verified binary launcher, local or Cloud.",
+  "description": "Official thin TypeScript/JavaScript SDK for Incord engines (Inmem, Insi, Inveda, Incode) — zero core source, SHA-256 verified binary launcher, local or Cloud.",
   "license": "MIT",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -19,29 +20,58 @@
       "types": "./dist/insi.d.ts",
       "import": "./dist/insi.js"
     },
+    "./inveda": {
+      "types": "./dist/inveda.d.ts",
+      "import": "./dist/inveda.js"
+    },
+    "./incode": {
+      "types": "./dist/incode.d.ts",
+      "import": "./dist/incode.js"
+    },
     "./binary": {
       "types": "./dist/binary.d.ts",
       "import": "./dist/binary.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js"
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
   },
   "engines": {
     "node": ">=18.0.0"
   },
+  "keywords": [
+    "incord",
+    "watchman",
+    "inmem",
+    "insi",
+    "inveda",
+    "incode",
+    "ai-agents",
+    "memory",
+    "sdk"
+  ],
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.8.0"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/incordai/incord-sdk.git"
+    "url": "git+https://github.com/incordai/incord-sdk.git",
+    "directory": "ts"
   },
-  "homepage": "https://incord.ai/docs"
+  "homepage": "https://incord.ai/docs",
+  "bugs": {
+    "url": "https://github.com/incordai/incord-sdk/issues"
+  }
 }

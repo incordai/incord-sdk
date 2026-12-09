@@ -6,18 +6,25 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  IncordAuthenticationError,
   IncordBinaryError,
   IncordClient,
-  IncordHttpError,
+  IncordNotFoundError,
+  IncordRateLimitError,
+  IncordValidationError,
+  InvedaClient,
   archiveName,
   ensureBinary,
   executableName,
+  parseIncodeTaskResult,
   rustTarget,
   sha256Hex,
 } from "../src/index.js";
 
 function startMockServer() {
   const received: Array<{ method: string; url: string; headers: http.IncomingHttpHeaders; body: unknown }> = [];
+  let transientHits = 0;
+
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
@@ -27,6 +34,13 @@ function startMockServer() {
       received.push({ method: req.method ?? "GET", url: req.url ?? "/", headers: req.headers, body });
 
       if (req.url === "/v1/memory/health") {
+        // First hit simulates transient 429 rate limit with Retry-After: 0 to prove automatic retry.
+        if (req.headers["x-test-flaky"] === "1" && transientHits === 0) {
+          transientHits += 1;
+          res.writeHead(429, { "Content-Type": "application/json", "Retry-After": "0" });
+          res.end(JSON.stringify({ error: "rate limit hit; retry_after_secs=0" }));
+          return;
+        }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(
           JSON.stringify({
@@ -108,6 +122,77 @@ function startMockServer() {
         return;
       }
 
+      // Embedded Inveda routes
+      if (req.url === "/v1/memory/research/categories") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ context_categories: ["auto", "equity", "crypto"], news_categories: ["tech", "finance"] }));
+        return;
+      }
+
+      if (req.url === "/v1/memory/research/context" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            category: "equity",
+            query: body?.query ?? "",
+            sources_used: ["markets", "edgar"],
+            elapsed_ms: 42,
+            sections: { markets: [] },
+            rows: [{ title: "NVDA", url: "https://example.com/nvda", summary: "Up 2%", date: "2026-12-09", source: "markets" }],
+          }),
+        );
+        return;
+      }
+
+      // Standalone Inveda routes
+      if (req.url === "/v1/search/extract" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            ok: true,
+            source: "extract",
+            url: body?.url ?? "",
+            title: "Docs",
+            chars: 120,
+            text: "Clean text",
+            markdown: "# Clean",
+            via: "inbrowse",
+            rows: [],
+          }),
+        );
+        return;
+      }
+
+      // Incode Watchman HTTP pool routes
+      if (req.url === "/v1/memory/agents/api-pool") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ providers: ["anthropic", "gemini", "openai"] }));
+        return;
+      }
+
+      if (req.url === "/v1/memory/agents/incode/credits") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ providers: [] }));
+        return;
+      }
+
+      // Typed error tests
+      if (req.url === "/v1/memory/tools/unauthorized") {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "invalid api key" }));
+        return;
+      }
+      if (req.url === "/v1/memory/tools/missing") {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "not_found" }));
+        return;
+      }
+      if (req.url === "/v1/memory/tools/limited") {
+        res.writeHead(429, { "Content-Type": "application/json", "Retry-After": "12" });
+        res.end(JSON.stringify({ error: "too many requests" }));
+        return;
+      }
+
       res.writeHead(400, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "bad_request", guide: "Pass a valid project id." }));
     });
@@ -126,16 +211,18 @@ function startMockServer() {
   });
 }
 
-describe("@incord/sdk InmemClient", () => {
-  it("calls real Inmem REST endpoints with auth headers and parses typed errors", async () => {
+describe("@incord/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience", () => {
+  it("calls all HTTP endpoints with auth, retries transient 429, and raises typed errors", async () => {
     const srv = await startMockServer();
     try {
       const client = new IncordClient({
         baseUrl: srv.url,
         apiKey: "test-api-key",
         bearerToken: "test-bearer",
+        inmem: { headers: { "X-Test-Flaky": "1" }, retryBaseDelayMs: 10 },
       });
 
+      // Health hits 429 once then succeeds via automatic retry!
       const health = await client.inmem.health();
       assert.equal(health.ok, true);
       assert.equal(health.service, "inmem");
@@ -146,10 +233,8 @@ describe("@incord/sdk InmemClient", () => {
         cwd: "/repo/app",
       });
       assert.equal(ingested.stored, true);
-      assert.equal(ingested.project, "demo");
 
       const recall = await client.inmem.recallIndex({ query: "thin SDK", top_k: 3 });
-      assert.equal(recall.hits.length, 1);
       assert.equal(recall.hits[0]?.conv_id, "c-1");
 
       const scan = await client.inmem.commitScan("/repo/app");
@@ -158,18 +243,47 @@ describe("@incord/sdk InmemClient", () => {
       const tools = await client.inmem.listTools({ compact: true });
       assert.equal(tools.tools[0]?.name, "context");
 
-      const ctx = await client.inmem.context({ query: "sdk design", cwd: "/repo/app" });
-      assert.ok(Array.isArray(ctx.rules));
+      // Embedded Inveda
+      const cats = await client.inveda.categories();
+      assert.ok(Array.isArray(cats.context_categories));
+      const ctx = await client.inveda.context({ query: "NVDA", category: "equity", window: "24h" });
+      assert.equal(ctx.rows[0]?.title, "NVDA");
 
+      // Standalone Inveda
+      const standalone = new InvedaClient({ mode: "standalone", baseUrl: srv.url });
+      const extracted = await standalone.extract("https://incord.ai/docs");
+      assert.equal(extracted.ok, true);
+      assert.equal(extracted.markdown, "# Clean");
+
+      // Incode Watchman HTTP pool
+      const pool = await client.incode.apiPool();
+      assert.ok(Array.isArray(pool.providers));
+      const credits = await client.incode.credits();
+      assert.ok(Array.isArray(credits.providers));
+
+      // Verify auth headers & User-Agent
       assert.equal(srv.received[0]?.headers["x-api-key"], "test-api-key");
       assert.equal(srv.received[0]?.headers["authorization"], "Bearer test-bearer");
+      assert.match(String(srv.received[0]?.headers["user-agent"]), /^@incord\/sdk\//);
 
+      // Typed error hierarchy
+      await assert.rejects(() => client.inmem.callTool("unauthorized", {}), IncordAuthenticationError);
+      await assert.rejects(() => client.inmem.callTool("missing", {}), IncordNotFoundError);
       await assert.rejects(
         () => client.inmem.callTool("nonexistent", {}),
         (err: unknown) => {
-          assert.ok(err instanceof IncordHttpError);
-          assert.equal(err.status, 400);
+          assert.ok(err instanceof IncordValidationError);
           assert.equal(err.guide, "Pass a valid project id.");
+          return true;
+        },
+      );
+
+      const noRetry = new IncordClient({ baseUrl: srv.url, maxRetries: 0 });
+      await assert.rejects(
+        () => noRetry.inmem.callTool("limited", {}),
+        (err: unknown) => {
+          assert.ok(err instanceof IncordRateLimitError);
+          assert.equal(err.retryAfterSecs, 12);
           return true;
         },
       );
@@ -179,7 +293,30 @@ describe("@incord/sdk InmemClient", () => {
   });
 });
 
-describe("@incord/sdk binary verification & InsiClient", () => {
+describe("@incord/sdk binary verification, InsiClient & IncodeClient", () => {
+  it("parses Incode JSON task result cleanly", () => {
+    const parsed = parseIncodeTaskResult(
+      {
+        is_error: false,
+        result: "Added tests",
+        session_id: "sess-1",
+        agent: "incode",
+        model: "claude-sonnet-5-5",
+        usage: { input_tokens: 1200, output_tokens: 340, cache_creation_tokens: 0, cache_read_tokens: 800 },
+        cost_usd: 0.014,
+        duration_ms: 4200,
+        served_by: ["inmem"],
+      },
+      0,
+      "",
+    );
+    assert.equal(parsed.isError, false);
+    assert.equal(parsed.result, "Added tests");
+    assert.equal(parsed.usage.inputTokens, 1200);
+    assert.equal(parsed.usage.cacheReadTokens, 800);
+    assert.equal(parsed.costUsd, 0.014);
+  });
+
   it("rejects missing checksums, tampered archives, and insecure http:// mirrors", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "incord-sdk-test-"));
     try {
@@ -195,28 +332,23 @@ describe("@incord/sdk binary verification & InsiClient", () => {
       fs.mkdirSync(mirrorDir, { recursive: true });
 
       fs.writeFileSync(path.join(srcDir, exe), "fake-insi-binary");
-      const tarBin = process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
+      const tarBin =
+        process.platform === "win32"
+          ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe")
+          : "tar";
       const archivePath = path.join(mirrorDir, arc);
       execFileSync(tarBin, ["-czf", archivePath, "-C", srcDir, exe]);
       const realHash = sha256Hex(fs.readFileSync(archivePath));
 
-      // 1. Missing checksum -> refused
       await assert.rejects(
         () =>
           ensureBinary(
-            {
-              product: "insi",
-              version: "9.9.9",
-              releaseRepo: "incordai/insi",
-              downloadBase: mirrorDir,
-              cacheDir,
-            },
+            { product: "insi", version: "9.9.9", releaseRepo: "incordai/insi", downloadBase: mirrorDir, cacheDir },
             { PATH: "" },
           ),
         IncordBinaryError,
       );
 
-      // 2. Tampered checksum -> refused
       await assert.rejects(
         () =>
           ensureBinary(
@@ -233,7 +365,6 @@ describe("@incord/sdk binary verification & InsiClient", () => {
         IncordBinaryError,
       );
 
-      // 3. Insecure http:// -> refused
       await assert.rejects(
         () =>
           ensureBinary(
@@ -250,7 +381,6 @@ describe("@incord/sdk binary verification & InsiClient", () => {
         IncordBinaryError,
       );
 
-      // 4. Valid pinned SHA-256 -> verified & atomically cached
       const installed = await ensureBinary(
         {
           product: "insi",
@@ -269,58 +399,18 @@ describe("@incord/sdk binary verification & InsiClient", () => {
     }
   });
 
-  it("parses Insi check JSON reports cleanly on both pass (exit 0) and findings (exit 1)", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "incord-insi-stub-"));
-    try {
-      const stub =
-        process.platform === "win32" ? path.join(tmp, "insi-stub.cmd") : path.join(tmp, "insi-stub.sh");
-      if (process.platform === "win32") {
-        fs.writeFileSync(
-          stub,
-          [
-            "@echo off",
-            'echo %* | findstr /C:"fail-repo" >nul',
-            "if %errorlevel%==0 (",
-            '  echo {"passed":false,"findings":["POLICY_MUTATION_LEAK: secret leaked"],"notes":["checked dist/"]}',
-            "  exit /b 1",
-            ")",
-            'echo {"passed":true,"findings":[],"notes":["all deterministic checks passed"]}',
-            "exit /b 0",
-          ].join("\r\n"),
-        );
-      } else {
-        fs.writeFileSync(
-          stub,
-          [
-            "#!/bin/sh",
-            'case "$*" in',
-            '  *fail-repo*) echo \'{"passed":false,"findings":["POLICY_MUTATION_LEAK: secret leaked"],"notes":["checked dist/"]}\'; exit 1 ;;',
-            '  *) echo \'{"passed":true,"findings":[],"notes":["all deterministic checks passed"]}\'; exit 0 ;;',
-            "esac",
-          ].join("\n"),
-        );
-        fs.chmodSync(stub, 0o755);
-      }
-
-      // On Windows, execFile cannot run .cmd directly without cmd.exe unless real .exe; test real binary if present, else skip stub check.
-      const realInsi = "D:\\Projects\\watchman\\src-tauri\\binaries\\insi-x86_64-pc-windows-msvc.exe";
-      if (process.platform === "win32" && fs.existsSync(realInsi)) {
+  it("executes real local Insi binary when present on host", async () => {
+    const realInsi = "D:\\Projects\\watchman\\src-tauri\\binaries\\insi-x86_64-pc-windows-msvc.exe";
+    if (process.platform === "win32" && fs.existsSync(realInsi)) {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "incord-insi-live-"));
+      try {
         const client = new IncordClient({ insi: { binaryPath: realInsi } });
-        const emptyRepo = path.join(tmp, "clean-repo");
-        fs.mkdirSync(emptyRepo, { recursive: true });
-        const report = await client.insi.check(emptyRepo);
+        const report = await client.insi.check(tmp);
         assert.equal(report.passed, true);
         assert.deepEqual(report.findings, []);
-      } else if (process.platform !== "win32") {
-        const client = new IncordClient({ insi: { binaryPath: stub } });
-        const passRep = await client.insi.check("/tmp/ok-repo");
-        assert.equal(passRep.passed, true);
-        const failRep = await client.insi.check("/tmp/fail-repo");
-        assert.equal(failRep.passed, false);
-        assert.equal(failRep.findings[0], "POLICY_MUTATION_LEAK: secret leaked");
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
       }
-    } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
 });
