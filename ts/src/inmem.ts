@@ -1,0 +1,338 @@
+import { HttpTransport, type HttpClientOptions } from "./http.js";
+
+export type InmemClientOptions = HttpClientOptions;
+
+export interface HealthResponse {
+  ok: boolean;
+  service: string;
+  version: string;
+  exe_sha256?: string;
+  tenant_count: number;
+  embedded: boolean;
+  accelerator_fallback: string | null;
+  reranker: Record<string, unknown> | null;
+  models: Array<Record<string, unknown>>;
+  memory: {
+    working_set_bytes: number | null;
+    private_bytes: number | null;
+    embedder_token_table_bytes: number;
+    vector_index_heap_bytes: number;
+  };
+  stores: Array<Record<string, unknown>>;
+  stores_alerts: number;
+  longest_read_ms: number;
+  longest_write_ms: number;
+  [key: string]: unknown;
+}
+
+export interface IngestMessageRequest {
+  role: "user" | "assistant" | "system" | string;
+  content: string;
+  conv_id?: string;
+  timestamp?: number;
+  client_msg_id?: string;
+  /** Project id, name, or folder inside it (when `cwd` is omitted). */
+  space?: string;
+  /** Working directory path used to route the turn to the matching project. */
+  cwd?: string;
+  /** Route to user chat instead of project memory (mutually exclusive with `cwd`/`space`). */
+  user_chat?: boolean;
+  /** Optional explicit user id (omit for local single-user default). */
+  user_id?: string;
+}
+
+export interface IngestMessageResponse {
+  msg_id: string;
+  conv_id: string;
+  idx: number;
+  timestamp: number;
+  embedded: boolean;
+  redacted: boolean;
+  stored: boolean;
+  refused?: string;
+  project?: string;
+  user_chat?: string;
+}
+
+export interface BatchMessageItem {
+  role: string;
+  content: string;
+  client_msg_id?: string;
+  timestamp?: number;
+  owner?: boolean;
+}
+
+export interface BatchIngestRequest {
+  messages: BatchMessageItem[];
+  conv_id?: string;
+  space?: string;
+  cwd?: string;
+  assign_name?: string;
+  user_chat?: boolean;
+  user_id?: string;
+}
+
+export interface SearchRequest {
+  query: string;
+  top_k?: number;
+  conv_id?: string;
+  since?: string;
+  rerank?: boolean;
+  space?: string;
+  folder?: string;
+  explain?: boolean;
+  include_search?: boolean;
+  include_recent?: boolean;
+  user_id?: string;
+}
+
+export interface SearchMatch {
+  msg_id: string;
+  conv_id: string;
+  idx: number;
+  role: string;
+  content: string;
+  timestamp: number;
+  score: number;
+  space_id?: string;
+  scope_id?: string;
+  scope_kind?: string;
+  scope_name?: string;
+  evidence?: string;
+  create_safety?: string;
+  explain?: Record<string, unknown>;
+  topic_ids?: string[];
+}
+
+export interface MemoryBundleResponse {
+  matches: SearchMatch[];
+  neighbors: Array<{ node_id: string; kind: number; title: string }>;
+  recent_conversations: Array<{
+    conv_id: string;
+    created_at: number;
+    updated_at: number;
+    message_count: number;
+    title: string | null;
+  }>;
+  timeline: Array<{ day_bucket: number; node_count: number }>;
+  warnings?: string[];
+  topics?: Array<Record<string, unknown>>;
+  code?: Array<Record<string, unknown>>;
+}
+
+export interface RecallIndexRequest {
+  query: string;
+  top_k?: number;
+  conv_id?: string;
+  space?: string;
+  folder?: string;
+  cwd?: string;
+  user_id?: string;
+}
+
+export interface RecallIndexHit {
+  msg_id: string;
+  conv_id: string;
+  idx: number;
+  role: string;
+  preview: string;
+  timestamp: number;
+  score: number;
+  scope_id?: string;
+  scope_kind?: string;
+  scope_name?: string;
+  evidence?: string;
+  topic_ids?: string[];
+}
+
+export interface RecallIndexResponse {
+  hits: RecallIndexHit[];
+  topics?: Array<Record<string, unknown>>;
+}
+
+export interface RecallRef {
+  conv_id: string;
+  idx: number;
+}
+
+export interface FullMessage {
+  conv_id: string;
+  idx: number;
+  role: string;
+  content: string;
+  timestamp: number;
+}
+
+export interface RecallTimelineRequest {
+  conv_id: string;
+  idx: number;
+  window?: number;
+  user_id?: string;
+}
+
+export interface LessonWriteRequest {
+  kind?: "rule" | "fact" | "decision" | "preference" | "pitfall" | string;
+  text: string;
+  project?: string;
+  cwd?: string;
+  replaces?: string;
+  tags?: string[];
+  [key: string]: unknown;
+}
+
+export interface CommitScanResponse {
+  files: string[];
+  found: Array<{ file: string; line: number }>;
+  staged: Array<{ path: string; blob: string }>;
+  boundary_leaks?: Array<Record<string, unknown>>;
+}
+
+export interface SessionEntryRequest {
+  category: "state" | "pending" | "decision";
+  line: string;
+  session_id: string;
+  workspace?: string;
+}
+
+export interface ToolSummary {
+  name: string;
+  description: string;
+  inputSchema?: Record<string, unknown>;
+}
+
+/**
+ * Thin HTTP client for Incord Inmem (local Watchman engine or Incord Cloud).
+ * Contains zero engine source code — speaks only the public `/v1/memory/*` REST wire contract.
+ */
+export class InmemClient {
+  private readonly http: HttpTransport;
+
+  constructor(options: InmemClientOptions = {}) {
+    this.http = new HttpTransport(options);
+  }
+
+  /** Liveness, GPU/CPU model placement, and store health (`GET /v1/memory/health`). */
+  health(): Promise<HealthResponse> {
+    return this.http.request<HealthResponse>("/v1/memory/health");
+  }
+
+  /** Ingest one message turn into project memory (`POST /v1/memory/messages`). */
+  ingest(req: IngestMessageRequest): Promise<IngestMessageResponse> {
+    return this.http.request<IngestMessageResponse>("/v1/memory/messages", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Bulk-ingest turns of one conversation (`POST /v1/memory/messages/batch`). */
+  ingestBatch(req: BatchIngestRequest): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/messages/batch", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Hybrid vector + keyword + reranked search bundle (`POST /v1/memory/search`). */
+  search(req: SearchRequest): Promise<MemoryBundleResponse> {
+    return this.http.request<MemoryBundleResponse>("/v1/memory/search", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Stage-1 low-token progressive recall index (`POST /v1/memory/recall/index`). */
+  recallIndex(req: RecallIndexRequest): Promise<RecallIndexResponse> {
+    return this.http.request<RecallIndexResponse>("/v1/memory/recall/index", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Stage-2 full-content fetch for specific `(conv_id, idx)` refs (`POST /v1/memory/recall/get`). */
+  recallGet(refs: RecallRef[], options?: { user_id?: string }): Promise<{ messages: FullMessage[] }> {
+    const body: Record<string, unknown> = { refs };
+    if (options?.user_id) body.user_id = options.user_id;
+    return this.http.request<{ messages: FullMessage[] }>("/v1/memory/recall/get", {
+      method: "POST",
+      body,
+    });
+  }
+
+  /** Chronological turns around a recall hit (`POST /v1/memory/recall/timeline`). */
+  recallTimeline(req: RecallTimelineRequest): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/recall/timeline", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** One-call task context bundle via REST tool dispatch (`POST /v1/memory/tools/context`). */
+  context(args: { query: string; cwd?: string; project?: string; include?: string[] }): Promise<Record<string, unknown>> {
+    return this.callTool("context", args);
+  }
+
+  /** Persist a durable lesson, decision, or rule (`POST /v1/memory/lesson_write`). */
+  writeLesson(req: LessonWriteRequest): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/lesson_write", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Zero-MCP tool catalogue (`GET /v1/memory/tools?compact=1`). */
+  listTools(options?: { compact?: boolean }): Promise<{ tools: ToolSummary[] }> {
+    return this.http.request<{ tools: ToolSummary[] }>("/v1/memory/tools", {
+      query: options?.compact ? { compact: 1 } : undefined,
+    });
+  }
+
+  /** Lazy JSON schema lookup for a single tool (`GET /v1/memory/tools/{name}/schema`). */
+  getToolSchema(name: string): Promise<ToolSummary> {
+    return this.http.request<ToolSummary>(`/v1/memory/tools/${encodeURIComponent(name)}/schema`);
+  }
+
+  /** Invoke any Inmem tool over plain REST (`POST /v1/memory/tools/{name}`). */
+  callTool<T = Record<string, unknown>>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+    return this.http.request<T>(`/v1/memory/tools/${encodeURIComponent(name)}`, {
+      method: "POST",
+      body: args,
+    });
+  }
+
+  /** Run deterministic secret & private-boundary scan on staged files (`POST /v1/memory/guard/commit-scan`). */
+  commitScan(cwd: string): Promise<CommitScanResponse> {
+    return this.http.request<CommitScanResponse>("/v1/memory/guard/commit-scan", {
+      method: "POST",
+      body: { cwd },
+    });
+  }
+
+  /** Fetch open background auditor findings (`GET /v1/memory/audit/findings`). */
+  auditFindings(query?: { project?: string; status?: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/audit/findings", { query });
+  }
+
+  /** Resolve or dismiss a specific audit finding (`POST /v1/memory/audit/findings/{id}/resolve`). */
+  resolveAuditFinding(
+    id: string,
+    payload: { fixed: boolean; note: string },
+  ): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>(
+      `/v1/memory/audit/findings/${encodeURIComponent(id)}/resolve`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  /** Record a live session state/pending/decision line (`POST /v1/memory/session/entry`). */
+  sessionEntry(req: SessionEntryRequest): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/session/entry", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Read the current project handoff (`GET /v1/memory/handoff`). */
+  getHandoff(query?: { cwd?: string; project?: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/handoff", { query });
+  }
+}

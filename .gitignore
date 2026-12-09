@@ -1,0 +1,18 @@
+# Node / TypeScript
+node_modules/
+ts/dist/
+ts/dist-test/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+python/dist/
+python/build/
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
