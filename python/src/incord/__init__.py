@@ -21,7 +21,7 @@ from .inmem import InmemClient
 from .insi import InsiCheckReport, InsiClient, InsiExecResult
 from .inveda import InvedaClient
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 
 class IncordClient:
