@@ -79,8 +79,46 @@ function tarBinary(platform: NodeJS.Platform = process.platform, env: NodeJS.Pro
 }
 
 /**
+ * Standard Watchman Desktop & `~/.incord/bin` install locations where bundled sidecar binaries
+ * (`insi`, `incode`, `inmem`, `inagent`, `inveda`) live across macOS, Windows, and Linux.
+ */
+export function watchmanBundleCandidates(
+  product: BinaryProduct,
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const exe = executableName(product, platform);
+  const home = env.HOME || env.USERPROFILE || os.homedir();
+  const dirs: string[] = [path.join(home, ".incord", "bin")];
+
+  if (platform === "darwin") {
+    dirs.push(
+      "/Applications/Watchman.app/Contents/MacOS",
+      path.join(home, "Applications", "Watchman.app", "Contents", "MacOS"),
+    );
+  } else if (platform === "win32") {
+    if (env.LOCALAPPDATA) {
+      dirs.push(
+        path.join(env.LOCALAPPDATA, "Watchman"),
+        path.join(env.LOCALAPPDATA, "Programs", "Watchman"),
+      );
+    }
+    if (env.ProgramFiles) {
+      dirs.push(path.join(env.ProgramFiles, "Watchman"));
+    }
+    if (env["ProgramFiles(x86)"]) {
+      dirs.push(path.join(env["ProgramFiles(x86)"], "Watchman"));
+    }
+  } else {
+    dirs.push(path.join(home, ".local", "bin"), "/usr/local/bin", "/usr/bin");
+  }
+
+  return dirs.map((d) => path.join(d, exe));
+}
+
+/**
  * Locate a local binary on explicit path, product env override (`INCORD_INSI_BIN`, etc.),
- * Watchman bundle cache, or system PATH. Returns null if not yet installed locally.
+ * system PATH, or Watchman Desktop's bundled sidecar directory. Returns null if not installed.
  */
 export function findLocalBinary(
   product: BinaryProduct,
@@ -107,6 +145,14 @@ export function findLocalBinary(
     const full = path.join(dir, exe);
     if (fs.existsSync(full) && fs.statSync(full).isFile()) {
       return full;
+    }
+  }
+
+  if (env.INCORD_DISABLE_WATCHMAN_DISCOVERY !== "1") {
+    for (const bundled of watchmanBundleCandidates(product, process.platform, env)) {
+      if (fs.existsSync(bundled) && fs.statSync(bundled).isFile()) {
+        return bundled;
+      }
     }
   }
 

@@ -369,11 +369,13 @@ describe("@incordai/sdk binary verification, InsiClient & IncodeClient", () => {
       execFileSync(tarBin, ["-czf", archivePath, "-C", srcDir, exe]);
       const realHash = sha256Hex(fs.readFileSync(archivePath));
 
+      const cleanEnv = { PATH: "", INCORD_DISABLE_WATCHMAN_DISCOVERY: "1" };
+
       await assert.rejects(
         () =>
           ensureBinary(
             { product: "insi", version: "9.9.9", releaseRepo: "incordai/insi", downloadBase: mirrorDir, cacheDir },
-            { PATH: "" },
+            cleanEnv,
           ),
         IncordBinaryError,
       );
@@ -389,7 +391,7 @@ describe("@incordai/sdk binary verification, InsiClient & IncodeClient", () => {
               cacheDir,
               checksums: { [arc]: "0".repeat(64) },
             },
-            { PATH: "" },
+            cleanEnv,
           ),
         IncordBinaryError,
       );
@@ -405,7 +407,7 @@ describe("@incordai/sdk binary verification, InsiClient & IncodeClient", () => {
               cacheDir,
               checksums: { [arc]: realHash },
             },
-            { PATH: "" },
+            cleanEnv,
           ),
         IncordBinaryError,
       );
@@ -419,7 +421,7 @@ describe("@incordai/sdk binary verification, InsiClient & IncodeClient", () => {
           cacheDir,
           checksums: { [arc]: realHash },
         },
-        { PATH: "" },
+        cleanEnv,
       );
       assert.ok(fs.existsSync(installed));
       assert.equal(fs.readFileSync(installed, "utf8"), "fake-insi-binary");

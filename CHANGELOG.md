@@ -2,6 +2,11 @@
 
 All notable changes to `@incordai/sdk` and `incord-sdk` are documented in this file.
 
+## [0.2.1] - 2026-12-09
+
+### Added
+- Zero-config **Watchman Desktop sidecar auto-discovery** in `findLocalBinary` / `find_local_binary` across macOS (`/Applications/Watchman.app/Contents/MacOS`), Windows (`%LOCALAPPDATA%\Watchman`, `%ProgramFiles%\Watchman`), Linux, and `~/.incord/bin` so `client.insi` and `client.incode` work out of the box alongside `client.inmem`, `client.inveda`, and `client.inagent` whenever Watchman Desktop is installed.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

@@ -229,10 +229,12 @@ class IncordSdkTests(unittest.TestCase):
                 tar.addfile(info, io.BytesIO(payload))
             real_hash = hashlib.sha256(archive_path.read_bytes()).hexdigest()
 
+            clean_env = {"PATH": "", "INCORD_DISABLE_WATCHMAN_DISCOVERY": "1"}
+
             with self.assertRaises(IncordBinaryError):
                 ensure_binary(
                     BinarySpec("insi", "9.9.9", "incordai/insi", download_base=str(mirror), cache_dir=cache),
-                    env={"PATH": ""},
+                    env=clean_env,
                 )
 
             with self.assertRaises(IncordBinaryError):
@@ -245,7 +247,7 @@ class IncordSdkTests(unittest.TestCase):
                         download_base=str(mirror),
                         cache_dir=cache,
                     ),
-                    env={"PATH": ""},
+                    env=clean_env,
                 )
 
             with self.assertRaises(IncordBinaryError):
@@ -258,7 +260,7 @@ class IncordSdkTests(unittest.TestCase):
                         download_base="http://evil.example.com",
                         cache_dir=cache,
                     ),
-                    env={"PATH": ""},
+                    env=clean_env,
                 )
 
             installed = ensure_binary(
@@ -270,7 +272,7 @@ class IncordSdkTests(unittest.TestCase):
                     download_base=str(mirror),
                     cache_dir=cache,
                 ),
-                env={"PATH": ""},
+                env=clean_env,
             )
             self.assertTrue(installed.is_file())
             self.assertEqual(installed.read_bytes(), payload)

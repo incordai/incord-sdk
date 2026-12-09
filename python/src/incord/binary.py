@@ -67,6 +67,39 @@ def expected_sha256(checksums: Optional[Mapping[str, str]], file_name: str) -> s
     return want
 
 
+def watchman_bundle_candidates(
+    product: str,
+    *,
+    system: Optional[str] = None,
+    env: Mapping[str, str] = os.environ,
+) -> list[Path]:
+    """Standard Watchman Desktop and ~/.incord/bin sidecar locations across macOS, Windows, and Linux."""
+    sys_name = system or platform.system()
+    exe = executable_name(product, sys_name)
+    home = Path(env.get("HOME") or env.get("USERPROFILE") or str(Path.home()))
+    dirs: list[Path] = [home / ".incord" / "bin"]
+
+    if sys_name == "Darwin":
+        dirs.extend(
+            [
+                Path("/Applications/Watchman.app/Contents/MacOS"),
+                home / "Applications" / "Watchman.app" / "Contents" / "MacOS",
+            ]
+        )
+    elif sys_name == "Windows":
+        if env.get("LOCALAPPDATA"):
+            local_app = Path(env["LOCALAPPDATA"])
+            dirs.extend([local_app / "Watchman", local_app / "Programs" / "Watchman"])
+        if env.get("ProgramFiles"):
+            dirs.append(Path(env["ProgramFiles"]) / "Watchman")
+        if env.get("ProgramFiles(x86)"):
+            dirs.append(Path(env["ProgramFiles(x86)"]) / "Watchman")
+    else:
+        dirs.extend([home / ".local" / "bin", Path("/usr/local/bin"), Path("/usr/bin")])
+
+    return [d / exe for d in dirs]
+
+
 def find_local_binary(
     product: str,
     *,
@@ -86,7 +119,15 @@ def find_local_binary(
                 return p
 
     on_path = shutil.which(executable_name(product), path=env.get("PATH"))
-    return Path(on_path) if on_path else None
+    if on_path:
+        return Path(on_path)
+
+    if env.get("INCORD_DISABLE_WATCHMAN_DISCOVERY") != "1":
+        for bundled in watchman_bundle_candidates(product, env=env):
+            if bundled.is_file():
+                return bundled
+
+    return None
 
 
 def _read_archive(base: str, name: str, version: str) -> bytes:
