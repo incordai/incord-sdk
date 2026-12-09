@@ -4,7 +4,7 @@ This repository holds the thin MIT-licensed TypeScript (`ts/`) and Python (`pyth
 
 ## Local Development
 
-### TypeScript (`@incord/sdk`)
+### TypeScript (`@incordai/sdk`)
 ```bash
 cd ts
 npm install

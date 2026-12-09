@@ -1,4 +1,4 @@
-# `@incord/sdk`
+# `@incordai/sdk`
 
 Official thin TypeScript/JavaScript SDK for Incord engines (**Inmem**, **Insi**, **Inveda**, **Incode**).
 

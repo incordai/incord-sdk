@@ -1,11 +1,11 @@
 # Changelog
 
-All notable changes to `@incord/sdk` and `incord-sdk` are documented in this file.
+All notable changes to `@incordai/sdk` and `incord-sdk` are documented in this file.
 
 ## [0.1.0] - 2026-12-09
 
 ### Added
-- Unified `IncordClient` in TypeScript (`@incord/sdk`) and Python (`incord-sdk`) with zero runtime dependencies.
+- Unified `IncordClient` in TypeScript (`@incordai/sdk`) and Python (`incord-sdk`) with zero runtime dependencies.
 - `InmemClient`: full `/v1/memory/*` REST client (health, ingest, batch ingest, hybrid search, progressive recall index/get/timeline, one-call context, lessons, zero-MCP tools, commit secret/boundary scan, audit findings, session entries, handoff).
 - `InsiClient`: typed wrapper for prebuilt `insi` binary (`check`, `checkDocker`, `ci`, `doctor`, `context`, `runRaw`).
 - `InvedaClient`: embedded Watchman (`/v1/memory/research/*`) and standalone (`/v1/*`) live data client (`health`, `categories`, `context`, `research`, `markets`, `crypto`, `edgar`, `news`, `docs`, `extract`).

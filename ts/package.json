@@ -1,5 +1,5 @@
 {
-  "name": "@incord/sdk",
+  "name": "@incordai/sdk",
   "version": "0.1.0",
   "description": "Official thin TypeScript/JavaScript SDK for Incord engines (Inmem, Insi, Inveda, Incode) — zero core source, SHA-256 verified binary launcher, local or Cloud.",
   "license": "MIT",

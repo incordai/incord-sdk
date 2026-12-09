@@ -1,4 +1,4 @@
-# Incord SDK (`@incord/sdk` & `incord-sdk`)
+# Incord SDK (`@incordai/sdk` & `incord-sdk`)
 
 Official thin, zero-dependency **TypeScript** and **Python** SDKs for all four Incord engines:
 
@@ -13,16 +13,16 @@ Official thin, zero-dependency **TypeScript** and **Python** SDKs for all four I
 
 ---
 
-## TypeScript / Node.js (`@incord/sdk`)
+## TypeScript / Node.js (`@incordai/sdk`)
 
 Requires Node.js >= 18. Zero runtime dependencies.
 
 ```bash
-npm install @incord/sdk
+npm install @incordai/sdk
 ```
 
 ```ts
-import { IncordClient } from "@incord/sdk";
+import { IncordClient } from "@incordai/sdk";
 
 // Keyless local Watchman engine (http://127.0.0.1:9180)
 // or Incord Cloud: new IncordClient({ baseUrl: "https://api.incord.ai", apiKey: process.env.INCORD_API_KEY })
@@ -46,7 +46,7 @@ const task = await incord.incode.runTask("Add unit tests for src/auth.ts", {
 ```
 
 Tree-shakeable subpath imports are exported for every engine:
-`@incord/sdk/inmem`, `@incord/sdk/insi`, `@incord/sdk/inveda`, `@incord/sdk/incode`, `@incord/sdk/binary`.
+`@incordai/sdk/inmem`, `@incordai/sdk/insi`, `@incordai/sdk/inveda`, `@incordai/sdk/incode`, `@incordai/sdk/binary`.
 
 ---
 

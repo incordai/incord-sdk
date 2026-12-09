@@ -6,8 +6,8 @@ This document explains how Incord ships developer SDKs publicly without exposing
 
 | Component | Source Visibility | What Ships Publicly |
 | :--- | :--- | :--- |
-| **`Inmem`** | Private repo (local + private CI) | REST wire contract in `@incord/sdk` & `incord-sdk` + signed stripped `inmem` binary via Watchman / Cloud |
-| **`Insi`** | Private core repo | Thin CLI/SDK wrapper in `@incord/sdk` & `incord-sdk` + signed stripped `insi-v<ver>-<target>.tar.gz` + `checksums.json` |
+| **`Inmem`** | Private repo (local + private CI) | REST wire contract in `@incordai/sdk` & `incord-sdk` + signed stripped `inmem` binary via Watchman / Cloud |
+| **`Insi`** | Private core repo | Thin CLI/SDK wrapper in `@incordai/sdk` & `incord-sdk` + signed stripped `insi-v<ver>-<target>.tar.gz` + `checksums.json` |
 | **`Incode`** (Next) | Private core repo | `client.incode` module (headless run / patch / provider pool client) + signed stripped `incode` binary |
 | **`Inveda`** (Next) | Private core repo | `client.inveda` module (`search`, `context`, `categories`, `fetch`) over local HTTP or signed `inveda` binary |
 
@@ -33,7 +33,7 @@ Release workflow steps (in the private core repo):
    - `x86_64-pc-windows-msvc`
 2. Package each target as a single-file archive `<product>-v<version>-<target>.tar.gz` containing ONLY `<product>` (or `<product>.exe`).
 3. Compute SHA-256 digests and publish `checksums.json` + signed archives to the public release host (`https://downloads.incord.ai/<product>/v<version>/` or a releases-only GitHub repository).
-4. Pin those exact SHA-256 digests in the SDK release before publishing to npm (`@incord/sdk`) and PyPI (`incord-sdk`).
+4. Pin those exact SHA-256 digests in the SDK release before publishing to npm (`@incordai/sdk`) and PyPI (`incord-sdk`).
 
 ## 3. Stretching to `Incode` and `Inveda`
 

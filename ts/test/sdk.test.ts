@@ -211,7 +211,7 @@ function startMockServer() {
   });
 }
 
-describe("@incord/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience", () => {
+describe("@incordai/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience", () => {
   it("calls all HTTP endpoints with auth, retries transient 429, and raises typed errors", async () => {
     const srv = await startMockServer();
     try {
@@ -264,7 +264,7 @@ describe("@incord/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience", (
       // Verify auth headers & User-Agent
       assert.equal(srv.received[0]?.headers["x-api-key"], "test-api-key");
       assert.equal(srv.received[0]?.headers["authorization"], "Bearer test-bearer");
-      assert.match(String(srv.received[0]?.headers["user-agent"]), /^@incord\/sdk\//);
+      assert.match(String(srv.received[0]?.headers["user-agent"]), /^@incordai\/sdk\//);
 
       // Typed error hierarchy
       await assert.rejects(() => client.inmem.callTool("unauthorized", {}), IncordAuthenticationError);
@@ -293,7 +293,7 @@ describe("@incord/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience", (
   });
 });
 
-describe("@incord/sdk binary verification, InsiClient & IncodeClient", () => {
+describe("@incordai/sdk binary verification, InsiClient & IncodeClient", () => {
   it("parses Incode JSON task result cleanly", () => {
     const parsed = parseIncodeTaskResult(
       {

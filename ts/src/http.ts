@@ -103,7 +103,7 @@ export class HttpTransport {
 
     const headers: Record<string, string> = {
       Accept: "application/json",
-      "User-Agent": `@incord/sdk/${SDK_VERSION}`,
+      "User-Agent": `@incordai/sdk/${SDK_VERSION}`,
       ...this.defaultHeaders,
       ...(opts.headers ?? {}),
     };
