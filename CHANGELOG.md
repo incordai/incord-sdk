@@ -2,6 +2,17 @@
 
 All notable changes to `@incordai/sdk` and `incord-sdk` are documented in this file.
 
+## [0.2.0] - 2026-12-09
+
+### Added
+- **`InagentClient`** (`client.inagent` / `@incordai/sdk/inagent`) in both TypeScript and Python covering Inagent's autonomous runtime (`/health`, `/v1/personal/classify`, `/v1/personal/context/live`, `/v1/personal/feed`, `/v1/personal/actions/{id}/undo`, `/v1/personal/approvals`, `/v1/personal/connectors/dispatch`, scheduler, daily briefings, social scheduling, calendar, and WhatsApp status).
+- Added `"inagent"` to the SHA-256 verified binary product registry.
+
+## [0.1.1] - 2026-12-09
+
+### Fixed
+- Bundled `python/README.md` inside the Python package directory so PyPI sdist/wheel builds succeed cleanly via OIDC Trusted Publishing.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

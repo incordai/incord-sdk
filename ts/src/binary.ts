@@ -6,7 +6,7 @@ import path from "node:path";
 import { IncordBinaryError } from "./errors.js";
 
 /** Engine binaries distributed as prebuilt signed archives (core source stays private). */
-export type BinaryProduct = "insi" | "inmem" | "incode" | "inveda";
+export type BinaryProduct = "insi" | "inmem" | "incode" | "inveda" | "inagent";
 
 export interface BinarySpec {
   product: BinaryProduct;

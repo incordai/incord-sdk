@@ -1,3 +1,4 @@
+import { InagentClient, type InagentClientOptions } from "./inagent.js";
 import { IncodeClient, type IncodeClientOptions } from "./incode.js";
 import { InmemClient, type InmemClientOptions } from "./inmem.js";
 import { InsiClient, type InsiClientOptions } from "./insi.js";
@@ -22,20 +23,24 @@ export interface IncordClientOptions {
   inveda?: InvedaClientOptions;
   /** Per-engine overrides for Incode. */
   incode?: IncodeClientOptions;
+  /** Per-engine overrides for Inagent (defaults to local `http://127.0.0.1:9186`). */
+  inagent?: InagentClientOptions;
 }
 
 /**
- * Unified thin Incord SDK entry point covering all 4 engines:
- * - `client.inmem`  — memory, progressive recall, guards, audit, zero-MCP tools
- * - `client.insi`   — deterministic zero-AI verification (`check`, `checkDocker`, `ci`, `doctor`, `context`)
- * - `client.inveda` — live markets, crypto, SEC EDGAR, 19 isolated news categories, docs, URL extraction
- * - `client.incode` — headless autonomous coding tasks (`runTask`, `streamTask`, `review`) & API-pool chat
+ * Unified thin Incord SDK entry point covering all 5 engines:
+ * - `client.inmem`   — memory, progressive recall, guards, audit, zero-MCP tools
+ * - `client.insi`    — deterministic zero-AI verification (`check`, `checkDocker`, `ci`, `doctor`, `context`)
+ * - `client.inveda`  — live markets, crypto, SEC EDGAR, 19 isolated news categories, docs, URL extraction
+ * - `client.incode`  — headless autonomous coding tasks (`runTask`, `streamTask`, `review`) & API-pool chat
+ * - `client.inagent` — autonomous personal/company agent runtime (approvals, connectors, briefings, social, calendar)
  */
 export class IncordClient {
   readonly inmem: InmemClient;
   readonly insi: InsiClient;
   readonly inveda: InvedaClient;
   readonly incode: IncodeClient;
+  readonly inagent: InagentClient;
 
   constructor(options: IncordClientOptions = {}) {
     const sharedHttp = {
@@ -61,12 +66,20 @@ export class IncordClient {
         ...(options.incode?.http ?? {}),
       },
     });
+    this.inagent = new InagentClient({
+      apiKey: options.apiKey,
+      bearerToken: options.bearerToken,
+      timeoutMs: options.timeoutMs,
+      maxRetries: options.maxRetries,
+      ...(options.inagent ?? {}),
+    });
   }
 }
 
 export * from "./binary.js";
 export * from "./errors.js";
 export * from "./http.js";
+export * from "./inagent.js";
 export * from "./incode.js";
 export * from "./inmem.js";
 export * from "./insi.js";

@@ -1,4 +1,4 @@
-"""Unified thin Python SDK for Incord engines (Inmem, Insi, Inveda, Incode)."""
+"""Unified thin Python SDK for Incord engines (Inmem, Insi, Inveda, Incode, Inagent)."""
 
 from __future__ import annotations
 
@@ -16,16 +16,17 @@ from .errors import (
     IncordServerError,
     IncordValidationError,
 )
+from .inagent import InagentClient
 from .incode import IncodeClient, IncodeExecResult, IncodeTaskResult, IncodeTaskUsage
 from .inmem import InmemClient
 from .insi import InsiCheckReport, InsiClient, InsiExecResult
 from .inveda import InvedaClient
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 
 class IncordClient:
-    """Unified thin client exposing `inmem`, `insi`, `inveda`, and `incode`."""
+    """Unified thin client exposing `inmem`, `insi`, `inveda`, `incode`, and `inagent`."""
 
     def __init__(
         self,
@@ -43,6 +44,7 @@ class IncordClient:
         incode_binary_path: Optional[str | Path] = None,
         incode_checksums: Optional[Mapping[str, str]] = None,
         incode_download_base: Optional[str] = None,
+        inagent_base_url: str = "http://127.0.0.1:9186",
     ) -> None:
         self.inmem = InmemClient(
             base_url=base_url,
@@ -73,11 +75,19 @@ class IncordClient:
             bearer_token=bearer_token,
             max_retries=max_retries,
         )
+        self.inagent = InagentClient(
+            base_url=inagent_base_url,
+            api_key=api_key,
+            bearer_token=bearer_token,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
 
 
 __all__ = [
     "__version__",
     "BinarySpec",
+    "InagentClient",
     "IncodeClient",
     "IncodeExecResult",
     "IncodeTaskResult",

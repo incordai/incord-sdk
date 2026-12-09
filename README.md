@@ -1,6 +1,6 @@
 # Incord SDK (`@incordai/sdk` & `incord-sdk`)
 
-Official thin, zero-dependency **TypeScript** and **Python** SDKs for all four Incord engines:
+Official thin, zero-dependency **TypeScript** and **Python** SDKs for all five Incord engines:
 
 | Engine | Client Namespace | What It Does | Transport |
 | :--- | :--- | :--- | :--- |
@@ -8,6 +8,7 @@ Official thin, zero-dependency **TypeScript** and **Python** SDKs for all four I
 | **Insi** | `client.insi` | Zero-AI deterministic pre-audit verification (`check`, `checkDocker`), local GitHub CI (`ci`), `doctor`, `context` | Prebuilt signed `insi` binary |
 | **Inveda** | `client.inveda` | Live markets, crypto, SEC EDGAR filings, 19 isolated news categories, official docs, URL extraction | Embedded Watchman (`:9180`), Standalone (`:9090`), or Cloud |
 | **Incode** | `client.incode` | Headless coding tasks (`runTask`, streaming NDJSON `streamTask`), local code `review`, multi-key provider pool | Prebuilt signed `incode` binary + Watchman HTTP |
+| **Inagent** | `client.inagent` | Autonomous personal/company agent runtime — approvals, 30s undo, connector dispatch, briefings, social & calendar | Local HTTP (`:9186`) or Incord Cloud |
 
 > **IP-Safe Distribution:** This repository contains **only** the MIT-licensed thin client interfaces, wire types, retry/error handling, and SHA-256 verified binary launcher. All proprietary Rust engine source code stays private and is distributed strictly as stripped, signed prebuilt binaries or accessed through Incord Cloud.
 
@@ -46,7 +47,7 @@ const task = await incord.incode.runTask("Add unit tests for src/auth.ts", {
 ```
 
 Tree-shakeable subpath imports are exported for every engine:
-`@incordai/sdk/inmem`, `@incordai/sdk/insi`, `@incordai/sdk/inveda`, `@incordai/sdk/incode`, `@incordai/sdk/binary`.
+`@incordai/sdk/inmem`, `@incordai/sdk/insi`, `@incordai/sdk/inveda`, `@incordai/sdk/incode`, `@incordai/sdk/inagent`, `@incordai/sdk/binary`.
 
 ---
 

@@ -87,6 +87,15 @@ class _MockIncordHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/memory/agents/incode/credits":
             self._json(200, {"providers": []})
             return
+        if self.path == "/health":
+            self._json(200, {"ok": True, "service": "inagent-personal"})
+            return
+        if self.path == "/v1/personal/approvals":
+            self._json(200, {"approvals": [{"id": "apr-1", "status": "pending"}]})
+            return
+        if self.path == "/v1/personal/connectors/dispatch" and self.command == "POST":
+            self._json(200, {"ok": True, "queued": True, "platform": body["platform"]})
+            return
         if self.path == "/v1/memory/tools/unauthorized":
             self._json(401, {"error": "invalid api key"})
             return
@@ -122,7 +131,12 @@ class IncordSdkTests(unittest.TestCase):
         thread.start()
         try:
             url = f"http://127.0.0.1:{server.server_address[1]}"
-            client = IncordClient(base_url=url, api_key="k-123", bearer_token="tok-456")
+            client = IncordClient(
+                base_url=url,
+                api_key="k-123",
+                bearer_token="tok-456",
+                inagent_base_url=url,
+            )
             client.inmem._http._default_headers["X-Test-Flaky"] = "1"
             client.inmem._http._retry_base_delay = 0.01
 
@@ -144,6 +158,15 @@ class IncordSdkTests(unittest.TestCase):
             # Incode HTTP pool
             self.assertIn("anthropic", client.incode.api_pool()["providers"])
             self.assertEqual(client.incode.credits()["providers"], [])
+
+            # Inagent personal runtime
+            self.assertEqual(client.inagent.health()["service"], "inagent-personal")
+            self.assertEqual(client.inagent.approvals()["approvals"][0]["id"], "apr-1")
+            disp = client.inagent.dispatch(
+                {"platform": "whatsapp", "recipient": "+504", "body": "Ready", "draft_only": True},
+                idempotency_key="idem-1",
+            )
+            self.assertTrue(disp["queued"])
 
             self.assertEqual(_MockIncordHandler.received[0]["api_key"], "k-123")
             self.assertEqual(_MockIncordHandler.received[0]["auth"], "Bearer tok-456")

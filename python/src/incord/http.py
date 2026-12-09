@@ -13,7 +13,7 @@ from typing import Any, Mapping, Optional
 
 from .errors import IncordError, http_error_for_status
 
-SDK_VERSION = "0.1.1"
+SDK_VERSION = "0.2.0"
 _RETRYABLE_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
 _RETRY_AFTER_RE = re.compile(r"retry_after_secs=(\d+(?:\.\d+)?)")
 

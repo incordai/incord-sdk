@@ -176,6 +176,23 @@ function startMockServer() {
         return;
       }
 
+      // Inagent personal runtime routes
+      if (req.url === "/health") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, service: "inagent-personal" }));
+        return;
+      }
+      if (req.url === "/v1/personal/approvals") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ approvals: [{ id: "apr-1", status: "pending" }] }));
+        return;
+      }
+      if (req.url === "/v1/personal/connectors/dispatch" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, queued: true, platform: body?.platform }));
+        return;
+      }
+
       // Typed error tests
       if (req.url === "/v1/memory/tools/unauthorized") {
         res.writeHead(401, { "Content-Type": "application/json" });
@@ -220,6 +237,7 @@ describe("@incordai/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience",
         apiKey: "test-api-key",
         bearerToken: "test-bearer",
         inmem: { headers: { "X-Test-Flaky": "1" }, retryBaseDelayMs: 10 },
+        inagent: { baseUrl: srv.url },
       });
 
       // Health hits 429 once then succeeds via automatic retry!
@@ -260,6 +278,17 @@ describe("@incordai/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience",
       assert.ok(Array.isArray(pool.providers));
       const credits = await client.incode.credits();
       assert.ok(Array.isArray(credits.providers));
+
+      // Inagent personal runtime
+      const iaHealth = await client.inagent.health();
+      assert.equal(iaHealth.service, "inagent-personal");
+      const approvals = await client.inagent.approvals();
+      assert.ok(Array.isArray(approvals.approvals));
+      const dispatched = await client.inagent.dispatch(
+        { platform: "whatsapp", recipient: "+504", body: "Ready", draft_only: true },
+        { idempotencyKey: "idem-1" },
+      );
+      assert.equal(dispatched.queued, true);
 
       // Verify auth headers & User-Agent
       assert.equal(srv.received[0]?.headers["x-api-key"], "test-api-key");

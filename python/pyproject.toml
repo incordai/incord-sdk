@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "incord-sdk"
-version = "0.1.1"
-description = "Official thin Python SDK for Incord engines (Inmem, Insi, Inveda, Incode) — zero core source, SHA-256 verified binary launcher, local or Cloud."
+version = "0.2.0"
+description = "Official thin Python SDK for Incord engines (Inmem, Insi, Inveda, Incode, Inagent) — zero core source, SHA-256 verified binary launcher, local or Cloud."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
 dependencies = []
-keywords = ["incord", "watchman", "inmem", "insi", "inveda", "incode", "ai-agents", "sdk"]
+keywords = ["incord", "watchman", "inmem", "insi", "inveda", "incode", "inagent", "ai-agents", "sdk"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",

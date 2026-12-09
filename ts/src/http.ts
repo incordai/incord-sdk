@@ -1,6 +1,6 @@
 import { httpErrorForStatus, IncordError } from "./errors.js";
 
-export const SDK_VERSION = "0.1.1";
+export const SDK_VERSION = "0.2.0";
 
 export interface HttpClientOptions {
   /** Base URL of the local engine (default: http://127.0.0.1:9180) or Incord Cloud gateway. */
