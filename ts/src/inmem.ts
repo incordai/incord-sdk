@@ -335,4 +335,84 @@ export class InmemClient {
   getHandoff(query?: { cwd?: string; project?: string }): Promise<Record<string, unknown>> {
     return this.http.request<Record<string, unknown>>("/v1/memory/handoff", { query });
   }
+
+  /** Save a project session handoff (`POST /v1/memory/handoff`). */
+  saveHandoff(req: { cwd: string; text: string; session_id?: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/handoff", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Read guard enforcement state including `owner_approval_off` (`GET /v1/memory/enforcement`). */
+  getEnforcement(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/enforcement");
+  }
+
+  /** Toggle interactive owner approval popups (`POST /v1/memory/enforcement`). */
+  setOwnerApproval(enabled: boolean): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/enforcement", {
+      method: "POST",
+      body: { owner_approval_off: !enabled },
+    });
+  }
+
+  /** Read activity-heartbeat stall timeout settings (`GET /v1/memory/settings/heartbeat-timeout`). */
+  getHeartbeatTimeout(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/settings/heartbeat-timeout");
+  }
+
+  /** Update activity-heartbeat stall timeout settings (`POST /v1/memory/settings/heartbeat-timeout`). */
+  setHeartbeatTimeout(req: {
+    idle_timeout_secs: number;
+    extend_secs?: number;
+    retries?: number;
+    fallback_model?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/settings/heartbeat-timeout", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** List orchestration runs for a project (`GET /v1/orch/runs`). */
+  orchList(query?: { cwd?: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/orch/runs", { query });
+  }
+
+  /** Fetch status of one orchestration run (`GET /v1/orch/runs/{id}`). */
+  orchStatus(runId: string, query?: { cwd?: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>(
+      `/v1/orch/runs/${encodeURIComponent(runId)}`,
+      { query },
+    );
+  }
+
+  /** Set Guard repeat-block and Proxy revise-round escalation limits (`POST /v1/memory/enforcement`). */
+  setGuardEscalationLimits(req: {
+    repeat_block_limit?: number;
+    max_revise_rounds?: number;
+  }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/enforcement", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Return Owner Mobile App relay link state (`GET /v1/link/status`). */
+  linkStatus(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/link/status");
+  }
+
+  /** List paired Owner Mobile App devices (`GET /v1/link/devices`). */
+  linkDevices(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/link/devices");
+  }
+
+  /** Mint a pairing code & QR URL for the Owner Mobile App (`POST /v1/link/pair/start`). */
+  linkPairStart(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/link/pair/start", {
+      method: "POST",
+    });
+  }
 }

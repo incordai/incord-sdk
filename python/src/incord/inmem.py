@@ -257,3 +257,79 @@ class InmemClient:
         project: Optional[str] = None,
     ) -> dict[str, Any]:
         return self._http.request("/v1/memory/handoff", query={"cwd": cwd, "project": project})
+
+    def save_handoff(
+        self,
+        *,
+        cwd: str,
+        text: str,
+        session_id: Optional[str] = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"cwd": cwd, "text": text}
+        if session_id is not None:
+            body["session_id"] = session_id
+        return self._http.request("/v1/memory/handoff", method="POST", body=body)
+
+    def get_enforcement(self) -> dict[str, Any]:
+        return self._http.request("/v1/memory/enforcement")
+
+    def set_owner_approval(self, enabled: bool) -> dict[str, Any]:
+        return self._http.request(
+            "/v1/memory/enforcement",
+            method="POST",
+            body={"owner_approval_off": not enabled},
+        )
+
+    def set_guard_escalation_limits(
+        self,
+        *,
+        repeat_block_limit: Optional[int] = None,
+        max_revise_rounds: Optional[int] = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        if repeat_block_limit is not None:
+            body["repeat_block_limit"] = int(repeat_block_limit)
+        if max_revise_rounds is not None:
+            body["max_revise_rounds"] = int(max_revise_rounds)
+        return self._http.request("/v1/memory/enforcement", method="POST", body=body)
+
+    def get_heartbeat_timeout(self) -> dict[str, Any]:
+        return self._http.request("/v1/memory/settings/heartbeat-timeout")
+
+    def set_heartbeat_timeout(
+        self,
+        *,
+        idle_timeout_secs: int,
+        extend_secs: int = 120,
+        retries: int = 2,
+        fallback_model: Optional[str] = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "idle_timeout_secs": int(idle_timeout_secs),
+            "extend_secs": int(extend_secs),
+            "retries": int(retries),
+        }
+        if fallback_model is not None:
+            body["fallback_model"] = fallback_model
+        return self._http.request("/v1/memory/settings/heartbeat-timeout", method="POST", body=body)
+
+    def orch_list(self, *, cwd: Optional[str] = None) -> dict[str, Any]:
+        return self._http.request("/v1/orch/runs", query={"cwd": cwd} if cwd else None)
+
+    def orch_status(self, run_id: str, *, cwd: Optional[str] = None) -> dict[str, Any]:
+        return self._http.request(
+            f"/v1/orch/runs/{urllib.parse.quote(run_id, safe='')}",
+            query={"cwd": cwd} if cwd else None,
+        )
+
+    def link_status(self) -> dict[str, Any]:
+        """Return Owner Mobile App relay link state (`GET /v1/link/status`)."""
+        return self._http.request("/v1/link/status")
+
+    def link_devices(self) -> dict[str, Any]:
+        """List paired Owner Mobile App devices (`GET /v1/link/devices`)."""
+        return self._http.request("/v1/link/devices")
+
+    def link_pair_start(self) -> dict[str, Any]:
+        """Mint a pairing code & QR URL for the Owner Mobile App (`POST /v1/link/pair/start`)."""
+        return self._http.request("/v1/link/pair/start", method="POST")

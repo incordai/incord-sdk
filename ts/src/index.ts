@@ -1,8 +1,10 @@
 import { InagentClient, type InagentClientOptions } from "./inagent.js";
+import { InbrowseClient, type InbrowseClientOptions } from "./inbrowse.js";
 import { IncodeClient, type IncodeClientOptions } from "./incode.js";
 import { InmemClient, type InmemClientOptions } from "./inmem.js";
 import { InsiClient, type InsiClientOptions } from "./insi.js";
 import { InvedaClient, type InvedaClientOptions } from "./inveda.js";
+import { WatchmanClient, type WatchmanClientOptions } from "./watchman.js";
 
 export interface IncordClientOptions {
   /** Shared base URL for HTTP engines (`inmem` & embedded `inveda` local `http://127.0.0.1:9180` or Incord Cloud). */
@@ -25,6 +27,10 @@ export interface IncordClientOptions {
   incode?: IncodeClientOptions;
   /** Per-engine overrides for Inagent (defaults to local `http://127.0.0.1:9186`). */
   inagent?: InagentClientOptions;
+  /** Per-engine overrides for Inbrowse (headless research/fetch CLI). */
+  inbrowse?: InbrowseClientOptions;
+  /** Per-engine overrides for unified headless Watchman CLI. */
+  watchman?: WatchmanClientOptions;
 }
 
 /**
@@ -41,6 +47,8 @@ export class IncordClient {
   readonly inveda: InvedaClient;
   readonly incode: IncodeClient;
   readonly inagent: InagentClient;
+  readonly inbrowse: InbrowseClient;
+  readonly watchman: WatchmanClient;
 
   constructor(options: IncordClientOptions = {}) {
     const sharedHttp = {
@@ -73,6 +81,8 @@ export class IncordClient {
       maxRetries: options.maxRetries,
       ...(options.inagent ?? {}),
     });
+    this.inbrowse = new InbrowseClient(options.inbrowse ?? {});
+    this.watchman = new WatchmanClient(options.watchman ?? {});
   }
 }
 
@@ -80,7 +90,9 @@ export * from "./binary.js";
 export * from "./errors.js";
 export * from "./http.js";
 export * from "./inagent.js";
+export * from "./inbrowse.js";
 export * from "./incode.js";
 export * from "./inmem.js";
 export * from "./insi.js";
 export * from "./inveda.js";
+export * from "./watchman.js";

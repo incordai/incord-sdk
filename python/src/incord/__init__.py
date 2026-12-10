@@ -1,4 +1,4 @@
-"""Unified thin Python SDK for Incord engines (Inmem, Insi, Inveda, Incode, Inagent)."""
+"""Unified thin Python SDK for Incord Watchman & all 6 engines (Inmem, Insi, Inveda, Incode, Inbrowse, Inagent)."""
 
 from __future__ import annotations
 
@@ -17,10 +17,12 @@ from .errors import (
     IncordValidationError,
 )
 from .inagent import InagentClient
+from .inbrowse import InbrowseClient, InbrowseExecResult
 from .incode import IncodeClient, IncodeExecResult, IncodeTaskResult, IncodeTaskUsage
 from .inmem import InmemClient
 from .insi import InsiCheckReport, InsiClient, InsiExecResult
 from .inveda import InvedaClient
+from .watchman import WatchmanClient, WatchmanRunResult
 
 __version__ = "0.2.1"
 
@@ -45,6 +47,8 @@ class IncordClient:
         incode_checksums: Optional[Mapping[str, str]] = None,
         incode_download_base: Optional[str] = None,
         inagent_base_url: str = "http://127.0.0.1:9186",
+        inbrowse_binary_path: Optional[str | Path] = None,
+        watchman_binary_path: Optional[str | Path] = None,
     ) -> None:
         self.inmem = InmemClient(
             base_url=base_url,
@@ -82,12 +86,16 @@ class IncordClient:
             timeout=timeout,
             max_retries=max_retries,
         )
+        self.inbrowse = InbrowseClient(binary_path=inbrowse_binary_path)
+        self.watchman = WatchmanClient(binary_path=watchman_binary_path)
 
 
 __all__ = [
     "__version__",
     "BinarySpec",
     "InagentClient",
+    "InbrowseClient",
+    "InbrowseExecResult",
     "IncodeClient",
     "IncodeExecResult",
     "IncodeTaskResult",
@@ -106,6 +114,8 @@ __all__ = [
     "InsiClient",
     "InsiExecResult",
     "InvedaClient",
+    "WatchmanClient",
+    "WatchmanRunResult",
     "ensure_binary",
     "find_local_binary",
 ]

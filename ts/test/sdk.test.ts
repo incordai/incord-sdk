@@ -122,6 +122,36 @@ function startMockServer() {
         return;
       }
 
+      if (req.url === "/v1/memory/enforcement" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            ok: true,
+            repeat_block_limit: body?.repeat_block_limit ?? 2,
+            max_revise_rounds: body?.max_revise_rounds ?? 2,
+          }),
+        );
+        return;
+      }
+
+      if (req.url === "/v1/link/status") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ linked: true, connected: true, account: "owner@incord.ai" }));
+        return;
+      }
+
+      if (req.url === "/v1/link/devices") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ devices: [{ id: "dev-1", name: "Owner Phone" }] }));
+        return;
+      }
+
+      if (req.url === "/v1/link/pair/start" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, code: "123456", url: "https://incord.ai/pair/123456" }));
+        return;
+      }
+
       // Embedded Inveda routes
       if (req.url === "/v1/memory/research/categories") {
         res.writeHead(200, { "Content-Type": "application/json" });
@@ -260,6 +290,17 @@ describe("@incordai/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience",
 
       const tools = await client.inmem.listTools({ compact: true });
       assert.equal(tools.tools[0]?.name, "context");
+
+      const limits = await client.inmem.setGuardEscalationLimits({ repeat_block_limit: 4, max_revise_rounds: 3 });
+      assert.equal(limits.repeat_block_limit, 4);
+      assert.equal(limits.max_revise_rounds, 3);
+
+      const linkSt = await client.inmem.linkStatus();
+      assert.equal(linkSt.linked, true);
+      const linkDevs = await client.inmem.linkDevices();
+      assert.ok(Array.isArray(linkDevs.devices));
+      const pair = await client.inmem.linkPairStart();
+      assert.equal(pair.code, "123456");
 
       // Embedded Inveda
       const cats = await client.inveda.categories();

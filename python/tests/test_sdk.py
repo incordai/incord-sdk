@@ -96,6 +96,25 @@ class _MockIncordHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/personal/connectors/dispatch" and self.command == "POST":
             self._json(200, {"ok": True, "queued": True, "platform": body["platform"]})
             return
+        if self.path == "/v1/memory/enforcement" and self.command == "POST":
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "repeat_block_limit": (body or {}).get("repeat_block_limit", 2),
+                    "max_revise_rounds": (body or {}).get("max_revise_rounds", 2),
+                },
+            )
+            return
+        if self.path == "/v1/link/status":
+            self._json(200, {"linked": True, "connected": True, "account": "u-1"})
+            return
+        if self.path == "/v1/link/devices":
+            self._json(200, {"devices": [{"device_id": "d-1", "name": "iPhone"}]})
+            return
+        if self.path == "/v1/link/pair/start" and self.command == "POST":
+            self._json(200, {"url": "https://incord.ai/app#v=1&c=ABCD", "code": "ABCD"})
+            return
         if self.path == "/v1/memory/tools/unauthorized":
             self._json(401, {"error": "invalid api key"})
             return
@@ -146,6 +165,12 @@ class IncordSdkTests(unittest.TestCase):
             self.assertEqual(client.inmem.recall_index("thin sdk", top_k=3)["hits"][0]["conv_id"], "c-1")
             self.assertEqual(client.inmem.commit_scan("/repo")["files"], [])
             self.assertEqual(client.inmem.list_tools(compact=True)["tools"][0]["name"], "context")
+            lim = client.inmem.set_guard_escalation_limits(repeat_block_limit=4, max_revise_rounds=3)
+            self.assertEqual(lim["repeat_block_limit"], 4)
+            self.assertEqual(lim["max_revise_rounds"], 3)
+            self.assertTrue(client.inmem.link_status()["linked"])
+            self.assertEqual(len(client.inmem.link_devices()["devices"]), 1)
+            self.assertEqual(client.inmem.link_pair_start()["code"], "ABCD")
 
             # Embedded Inveda
             self.assertIn("equity", client.inveda.categories()["context_categories"])
