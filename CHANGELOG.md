@@ -2,6 +2,14 @@
 
 All notable changes to `@incordai/sdk` and `incord-sdk` are documented in this file.
 
+## [0.2.3] - 2026-12-11
+
+### Changed
+- Upgraded `@incordai/sdk` (npm), `incord-sdk` (PyPI), and repository READMEs with custom hero banners, per-engine service icons (`Watchman`, `Inmem`, `Insi`, `Inveda`, `Incode`, `Inbrowse`, `Inagent`), Watchman demo preview, and Terminal-Bench 4.1 benchmark links.
+
+### Fixed
+- Disabled Sigstore Rekor attestation uploads in `publish-pypi` (`attestations: false`) so PyPI OIDC Trusted Publishing succeeds reliably during upstream Rekor `500` outages.
+
 ## [0.2.2] - 2026-12-11
 
 ### Added

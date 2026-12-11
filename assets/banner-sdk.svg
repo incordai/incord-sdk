@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="Incord SDK for TypeScript and Python">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d111a"/>
+      <stop offset="50%" stop-color="#141926"/>
+      <stop offset="100%" stop-color="#1b1521"/>
+    </linearGradient>
+    <radialGradient id="clay" cx="18%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#d97757" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0d111a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sky" cx="85%" cy="45%" r="42%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#0d111a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="220" rx="16" fill="url(#bg)"/>
+  <rect width="1200" height="220" rx="16" fill="url(#clay)"/>
+  <rect width="1200" height="220" rx="16" fill="url(#sky)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="218.5" rx="15.25" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <g transform="translate(64, 62)">
+    <g transform="translate(0, 6)">
+      <circle cx="24" cy="24" r="22" fill="#d97757" fill-opacity="0.16" stroke="#d97757" stroke-opacity="0.5" stroke-width="1.5"/>
+      <g transform="translate(24,24)" stroke="#df8b70" stroke-width="2.4" stroke-linecap="round">
+        <path d="M0 -13 C4 -9, 6 -4, 3 0"/>
+        <path d="M0 -13 C4 -9, 6 -4, 3 0" transform="rotate(60)"/>
+        <path d="M0 -13 C4 -9, 6 -4, 3 0" transform="rotate(120)"/>
+        <path d="M0 -13 C4 -9, 6 -4, 3 0" transform="rotate(180)"/>
+        <path d="M0 -13 C4 -9, 6 -4, 3 0" transform="rotate(240)"/>
+        <path d="M0 -13 C4 -9, 6 -4, 3 0" transform="rotate(300)"/>
+      </g>
+      <circle cx="24" cy="24" r="3" fill="#ffffff"/>
+    </g>
+    <text x="64" y="42" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="38" font-weight="800" letter-spacing="6">INCORD</text>
+    <line x1="278" y1="6" x2="278" y2="54" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
+    <text x="304" y="40" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="30" font-weight="600">Official TypeScript &amp; Python SDKs</text>
+    <text x="64" y="88" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14">npm i @incordai/sdk   |   pip install incord-sdk   ·   Zero dependencies · Local &amp; Cloud</text>
+  </g>
+</svg>
