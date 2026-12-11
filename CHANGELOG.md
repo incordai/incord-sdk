@@ -2,6 +2,12 @@
 
 All notable changes to `@incordai/sdk` and `incord-sdk` are documented in this file.
 
+## [0.2.2] - 2026-12-11
+
+### Added
+- **`WatchmanClient`** (`client.watchman`) and **`InbrowseClient`** (`client.inbrowse`) in both TypeScript and Python SDKs.
+- Configurable **Guard Escalation Limits** APIs and **Headless Owner Link / QR Pairing** APIs across TypeScript and Python.
+
 ## [0.2.1] - 2026-12-09
 
 ### Added

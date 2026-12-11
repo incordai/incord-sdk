@@ -24,7 +24,7 @@ from .insi import InsiCheckReport, InsiClient, InsiExecResult
 from .inveda import InvedaClient
 from .watchman import WatchmanClient, WatchmanRunResult
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 
 class IncordClient:

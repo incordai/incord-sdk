@@ -1,6 +1,6 @@
 {
   "name": "@incordai/sdk",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Official thin TypeScript/JavaScript SDK for Watchman and all six Incord connectors (Inmem, Insi, Inveda, Incode, Inbrowse, Inagent) — zero core source, SHA-256 verified binary launcher, local or Cloud.",
   "license": "MIT",
   "type": "module",
