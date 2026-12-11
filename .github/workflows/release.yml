@@ -68,8 +68,6 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: python/dist/
-          # Bypass upstream Sigstore Rekor 500 outages while keeping OIDC Trusted Publishing.
-          attestations: false
 
   github-release:
     needs: verify

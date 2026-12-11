@@ -2,6 +2,11 @@
 
 All notable changes to `@incordai/sdk` and `incord-sdk` are documented in this file.
 
+## [0.2.4] - 2026-12-11
+
+### Fixed
+- Restored PEP 740 Sigstore digital attestations (provenance metadata) on PyPI Trusted Publishing now that Sigstore Rekor is healthy again.
+
 ## [0.2.3] - 2026-12-11
 
 ### Changed
