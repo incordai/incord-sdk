@@ -731,9 +731,11 @@ describe("@incordai/sdk binary verification, InsiClient & IncodeClient", () => {
       const webReaderExe = executableName("web-reader" as never);
       const incuExe = executableName("incu");
       const insbxExe = executableName("insbx");
-      fs.writeFileSync(path.join(binDir, webReaderExe), "fake-web-reader");
-      fs.writeFileSync(path.join(binDir, incuExe), "fake-incu");
-      fs.writeFileSync(path.join(binDir, insbxExe), "fake-insbx");
+      for (const name of [webReaderExe, incuExe, insbxExe]) {
+        const p = path.join(binDir, name);
+        fs.writeFileSync(p, `fake-${name}`);
+        if (process.platform !== "win32") fs.chmodSync(p, 0o755);
+      }
 
       const env = { PATH: binDir, INCORD_DISABLE_WATCHMAN_DISCOVERY: "1" };
       assert.equal(findLocalBinary("inbrowse", { env }), path.join(binDir, webReaderExe));

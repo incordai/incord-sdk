@@ -450,9 +450,10 @@ class IncordSdkTests(unittest.TestCase):
                 wr = executable_name("web-reader")
                 iu = executable_name("incu")
                 ib = executable_name("insbx")
-                (bin_dir / wr).write_text("fake-web-reader")
-                (bin_dir / iu).write_text("fake-incu")
-                (bin_dir / ib).write_text("fake-insbx")
+                for name in (wr, iu, ib):
+                    p = bin_dir / name
+                    p.write_text(f"fake-{name}")
+                    p.chmod(0o755)
                 env = {"PATH": str(bin_dir), "INCORD_DISABLE_WATCHMAN_DISCOVERY": "1"}
                 self.assertEqual(find_local_binary("inbrowse", env=env), bin_dir / wr)
                 self.assertEqual(find_local_binary("incu", env=env), bin_dir / iu)
