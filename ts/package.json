@@ -1,7 +1,7 @@
 {
   "name": "@incordai/sdk",
-  "version": "0.2.4",
-  "description": "Official thin TypeScript/JavaScript SDK for Watchman and all six Incord connectors (Inmem, Insi, Inveda, Incode, Inbrowse, Inagent) — zero core source, SHA-256 verified binary launcher, local or Cloud.",
+  "version": "0.3.0",
+  "description": "Official thin TypeScript/JavaScript SDK for Watchman and all eight Incord engines (Inmem, Insi, Insbx, Incode, Incu, Inveda, Inbrowse, Inagent) — zero core source, SHA-256 verified binary launcher, 0-MCP local HTTP or Cloud.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -36,6 +36,14 @@
       "types": "./dist/inbrowse.d.ts",
       "import": "./dist/inbrowse.js"
     },
+    "./incu": {
+      "types": "./dist/incu.d.ts",
+      "import": "./dist/incu.js"
+    },
+    "./insbx": {
+      "types": "./dist/insbx.d.ts",
+      "import": "./dist/insbx.js"
+    },
     "./inagent": {
       "types": "./dist/inagent.d.ts",
       "import": "./dist/inagent.js"
@@ -67,8 +75,11 @@
     "watchman",
     "inmem",
     "insi",
+    "insbx",
     "inveda",
     "incode",
+    "incu",
+    "inbrowse",
     "inagent",
     "ai-agents",
     "memory",

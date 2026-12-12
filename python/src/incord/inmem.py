@@ -333,3 +333,108 @@ class InmemClient:
     def link_pair_start(self) -> dict[str, Any]:
         """Mint a pairing code & QR URL for the Owner Mobile App (`POST /v1/link/pair/start`)."""
         return self._http.request("/v1/link/pair/start", method="POST")
+
+    def link_revoke_device(self, device_id: str) -> dict[str, Any]:
+        """Revoke a paired Owner Mobile App device (`DELETE /v1/link/devices/{id}`)."""
+        return self._http.request(
+            f"/v1/link/devices/{urllib.parse.quote(device_id, safe='')}",
+            method="DELETE",
+        )
+
+    def agent_peers(self, *, cwd: Optional[str] = None) -> dict[str, Any]:
+        """List live peer agent sessions in the same project (`GET /v1/agents/peers`)."""
+        return self._http.request("/v1/agents/peers", query={"cwd": cwd} if cwd else None)
+
+    def agent_message(
+        self,
+        *,
+        to: str,
+        text: str,
+        cwd: Optional[str] = None,
+        from_session: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Send a JSON peer notice to another live agent or `'all'` (`POST /v1/agents/message`)."""
+        body: dict[str, Any] = {"to": to, "text": text}
+        if cwd is not None:
+            body["cwd"] = cwd
+        if from_session is not None:
+            body["from"] = from_session
+        return self._http.request("/v1/agents/message", method="POST", body=body)
+
+    def agent_live(self) -> dict[str, Any]:
+        """Read the live terminal agent activity feed (`GET /v1/agents/live`)."""
+        return self._http.request("/v1/agents/live")
+
+    def post_agent_live(
+        self,
+        *,
+        session: str,
+        kind: str,
+        text: str,
+        cwd: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Post a terminal agent activity event (`POST /v1/agents/live`)."""
+        body: dict[str, Any] = {"session": session, "kind": kind, "text": text}
+        if cwd is not None:
+            body["cwd"] = cwd
+        return self._http.request("/v1/agents/live", method="POST", body=body)
+
+    def proxy_authority(self, project: str) -> dict[str, Any]:
+        """Get unified 0..=3 Owner Proxy authority level (`GET /v1/owner/proxy/authority`)."""
+        return self._http.request("/v1/owner/proxy/authority", query={"project": project})
+
+    def set_proxy_authority(self, project: str, level: int) -> dict[str, Any]:
+        """Set unified 0..=3 Owner Proxy authority level (`POST /v1/owner/proxy/authority`)."""
+        return self._http.request(
+            "/v1/owner/proxy/authority",
+            method="POST",
+            body={"project": project, "level": int(level)},
+        )
+
+    def orch_plan_context(self, *, cwd: str, request: str) -> dict[str, Any]:
+        """Fetch orchestrator planning context for a project (`POST /v1/orch/plan/context`)."""
+        return self._http.request(
+            "/v1/orch/plan/context",
+            method="POST",
+            body={"cwd": cwd, "request": request},
+        )
+
+    def orch_propose(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """Create a multi-worker orchestration proposal card (`POST /v1/orch/proposals`)."""
+        return self._http.request("/v1/orch/proposals", method="POST", body=dict(payload))
+
+    def orch_approve_proposal(self, proposal_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """Approve a proposal and start its orchestrator run (`POST /v1/orch/proposals/{id}/approve`)."""
+        return self._http.request(
+            f"/v1/orch/proposals/{urllib.parse.quote(proposal_id, safe='')}/approve",
+            method="POST",
+            body=dict(payload),
+        )
+
+    def orch_pause(self, run_id: str, *, cwd: str, reason: str = "Paused by owner") -> dict[str, Any]:
+        """Pause a running orchestrator run (`POST /v1/orch/runs/{id}/pause`)."""
+        return self._http.request(
+            f"/v1/orch/runs/{urllib.parse.quote(run_id, safe='')}/pause",
+            method="POST",
+            body={"cwd": cwd, "reason": reason},
+        )
+
+    def orch_resume(self, run_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """Resume a paused orchestrator run (`POST /v1/orch/runs/{id}/resume`)."""
+        return self._http.request(
+            f"/v1/orch/runs/{urllib.parse.quote(run_id, safe='')}/resume",
+            method="POST",
+            body=dict(payload),
+        )
+
+    def orch_stop(self, run_id: str, *, cwd: str) -> dict[str, Any]:
+        """Stop an orchestrator run (`POST /v1/orch/runs/{id}/stop`)."""
+        return self._http.request(
+            f"/v1/orch/runs/{urllib.parse.quote(run_id, safe='')}/stop",
+            method="POST",
+            body={"cwd": cwd},
+        )
+
+    def orch_models(self) -> dict[str, Any]:
+        """Return the live orchestrator model pricing table (`GET /v1/orch/models`)."""
+        return self._http.request("/v1/orch/models")

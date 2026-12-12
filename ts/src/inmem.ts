@@ -415,4 +415,116 @@ export class InmemClient {
       method: "POST",
     });
   }
+
+  /** Revoke a paired Owner Mobile App device (`DELETE /v1/link/devices/{id}`). */
+  linkRevokeDevice(deviceId: string): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>(
+      `/v1/link/devices/${encodeURIComponent(deviceId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  /** List live peer agent sessions in the same project (`GET /v1/agents/peers`). */
+  agentPeers(query?: { cwd?: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/agents/peers", { query });
+  }
+
+  /** Send a JSON peer notice to another live agent or `"all"` (`POST /v1/agents/message`). */
+  agentMessage(req: {
+    to: string;
+    text: string;
+    cwd?: string;
+    from?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/agents/message", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Read the live terminal agent activity feed (`GET /v1/agents/live`). */
+  agentLive(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/agents/live");
+  }
+
+  /** Post a terminal agent activity event (`POST /v1/agents/live`). */
+  postAgentLive(req: {
+    session: string;
+    kind: string;
+    text: string;
+    cwd?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/agents/live", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Get unified 0..=3 Owner Proxy authority level (`GET /v1/owner/proxy/authority`). */
+  proxyAuthority(project: string): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/owner/proxy/authority", {
+      query: { project },
+    });
+  }
+
+  /** Set unified 0..=3 Owner Proxy authority level (`POST /v1/owner/proxy/authority`). */
+  setProxyAuthority(project: string, level: number): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/owner/proxy/authority", {
+      method: "POST",
+      body: { project, level },
+    });
+  }
+
+  /** Fetch orchestrator planning context for a project (`POST /v1/orch/plan/context`). */
+  orchPlanContext(req: { cwd: string; request: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/orch/plan/context", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Create a multi-worker orchestration proposal card (`POST /v1/orch/proposals`). */
+  orchPropose(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/orch/proposals", {
+      method: "POST",
+      body: payload,
+    });
+  }
+
+  /** Approve a proposal and start its orchestrator run (`POST /v1/orch/proposals/{id}/approve`). */
+  orchApproveProposal(proposalId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>(
+      `/v1/orch/proposals/${encodeURIComponent(proposalId)}/approve`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  /** Pause a running orchestrator run (`POST /v1/orch/runs/{id}/pause`). */
+  orchPause(runId: string, req: { cwd: string; reason?: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>(
+      `/v1/orch/runs/${encodeURIComponent(runId)}/pause`,
+      { method: "POST", body: { cwd: req.cwd, reason: req.reason ?? "Paused by owner" } },
+    );
+  }
+
+  /** Resume a paused orchestrator run (`POST /v1/orch/runs/{id}/resume`). */
+  orchResume(runId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>(
+      `/v1/orch/runs/${encodeURIComponent(runId)}/resume`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  /** Stop an orchestrator run (`POST /v1/orch/runs/{id}/stop`). */
+  orchStop(runId: string, req: { cwd: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>(
+      `/v1/orch/runs/${encodeURIComponent(runId)}/stop`,
+      { method: "POST", body: req },
+    );
+  }
+
+  /** Return the live orchestrator model pricing table (`GET /v1/orch/models`). */
+  orchModels(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/orch/models");
+  }
 }

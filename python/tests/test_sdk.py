@@ -24,7 +24,7 @@ from incord import (
     InvedaClient,
     ensure_binary,
 )
-from incord.binary import archive_name, executable_name, rust_target
+from incord.binary import archive_name, executable_name, find_local_binary, rust_target, watchman_bundle_candidates
 from incord.incode import parse_incode_task_result
 
 
@@ -49,6 +49,75 @@ class _MockIncordHandler(http.server.BaseHTTPRequestHandler):
                 "body": body,
             }
         )
+
+        mock_svc = self.headers.get("X-Mock-Service")
+        if mock_svc == "incu":
+            if self.path == "/v1/health":
+                self._json(200, {"ok": True, "service": "incu", "stopped": False, "version": "0.1.0"})
+                return
+            if self.path == "/v1/tools/list_windows" and self.command == "POST":
+                self._json(200, {"ok": True, "tool": "list_windows", "result": [{"id": "w-1"}]})
+                return
+            if self.path == "/v1/call" and self.command == "POST":
+                self._json(200, {"ok": True, "tool": body["tool"], "result": {"matched": False}})
+                return
+            if self.path == "/v1/stop" and self.command == "POST":
+                self._json(200, {"ok": True, "stopped": True})
+                return
+
+        if mock_svc == "insbx":
+            if self.path == "/v1/health":
+                self._json(200, {"ok": True, "service": "insbx", "network": "deny", "version": "0.1.0"})
+                return
+            if self.path == "/v1/doctor":
+                self._json(200, {"ok": True, "gaps": []})
+                return
+            if self.path == "/v1/sandboxes" and self.command == "POST":
+                self._json(200, {"ok": True, "id": "insbx-1", "network": (body or {}).get("network", "deny")})
+                return
+            if self.path == "/v1/sandboxes/insbx-1/run" and self.command == "POST":
+                self._json(200, {"ok": True, "exit_code": 0, "stdout": "confined\n"})
+                return
+            if self.path == "/v1/sandboxes/insbx-1/files" and self.command == "POST":
+                self._json(200, {"ok": True, "written": body["path"], "bytes": len(body["content"])})
+                return
+            if self.path.startswith("/v1/sandboxes/insbx-1/files") and self.command == "GET":
+                self._json(200, {"ok": True, "path": "out.txt", "content": "hello"})
+                return
+            if self.path == "/v1/sandboxes/insbx-1" and self.command == "DELETE":
+                self._json(200, {"ok": True, "destroyed": "insbx-1"})
+                return
+            if self.path == "/v1/stop" and self.command == "POST":
+                self._json(200, {"ok": True, "stopped": True})
+                return
+
+        if mock_svc == "insi":
+            if self.path == "/v1/check" and self.command == "POST":
+                self._json(200, {"passed": True, "findings": [], "notes": [f"stage={(body or {}).get('stage', 'all')}"]})
+                return
+            if self.path == "/v1/lessons/match" and self.command == "POST":
+                self._json(200, {"ok": True, "tool": "insi_lessons_for_error", "text": "Match 1"})
+                return
+            if self.path == "/v1/context" and self.command == "POST":
+                self._json(200, {"ok": True, "tool": "insi_context", "text": "Repo context"})
+                return
+
+        if mock_svc == "inbrowse":
+            if self.path == "/health":
+                self._json(200, {"ok": True, "service": "inbrowse", "version": "0.4.2", "tabs": 1})
+                return
+            if self.path == "/v1/navigate" and self.command == "POST":
+                self._json(200, {"ok": True, "tool": "browser_navigate", "url": body["url"]})
+                return
+            if self.path == "/v1/markdown" and self.command == "POST":
+                self._json(200, {"ok": True, "tool": "browser_markdown", "text": "# Incord"})
+                return
+            if self.path == "/v1/social/search" and self.command == "POST":
+                self._json(200, {"ok": True, "tool": "social_search", "source": body["source"]})
+                return
+            if self.path == "/v1/close" and self.command == "POST":
+                self._json(200, {"ok": True, "tool": "browser_close"})
+                return
 
         if self.path == "/v1/memory/health":
             if self.headers.get("X-Test-Flaky") == "1" and _MockIncordHandler.flaky_hits == 0:
@@ -115,6 +184,21 @@ class _MockIncordHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/link/pair/start" and self.command == "POST":
             self._json(200, {"url": "https://incord.ai/app#v=1&c=ABCD", "code": "ABCD"})
             return
+        if self.path == "/v1/link/devices/d-1" and self.command == "DELETE":
+            self._json(200, {"ok": True, "revoked": "d-1"})
+            return
+        if self.path.startswith("/v1/agents/peers"):
+            self._json(200, {"live": [{"session": "sess-1", "idle_secs": 2}]})
+            return
+        if self.path == "/v1/agents/message" and self.command == "POST":
+            self._json(200, {"sent_to": [body["to"]], "verified": True})
+            return
+        if self.path.startswith("/v1/owner/proxy/authority"):
+            self._json(200, {"ok": True, "level": (body or {}).get("level", 2), "on": True})
+            return
+        if self.path == "/v1/orch/models":
+            self._json(200, {"models": [{"id": "gemini-4-hydrogen"}]})
+            return
         if self.path == "/v1/memory/tools/unauthorized":
             self._json(401, {"error": "invalid api key"})
             return
@@ -139,6 +223,7 @@ class _MockIncordHandler(http.server.BaseHTTPRequestHandler):
 
     do_GET = _handle
     do_POST = _handle
+    do_DELETE = _handle
 
 
 class IncordSdkTests(unittest.TestCase):
@@ -171,6 +256,11 @@ class IncordSdkTests(unittest.TestCase):
             self.assertTrue(client.inmem.link_status()["linked"])
             self.assertEqual(len(client.inmem.link_devices()["devices"]), 1)
             self.assertEqual(client.inmem.link_pair_start()["code"], "ABCD")
+            self.assertEqual(client.inmem.link_revoke_device("d-1")["revoked"], "d-1")
+            self.assertEqual(client.inmem.agent_peers(cwd="/repo")["live"][0]["session"], "sess-1")
+            self.assertTrue(client.inmem.agent_message(to="sess-1", text="Sync", cwd="/repo")["verified"])
+            self.assertEqual(client.inmem.set_proxy_authority("/repo", 2)["level"], 2)
+            self.assertEqual(client.inmem.orch_models()["models"][0]["id"], "gemini-4-hydrogen")
 
             # Embedded Inveda
             self.assertIn("equity", client.inveda.categories()["context_categories"])
@@ -310,6 +400,69 @@ class IncordSdkTests(unittest.TestCase):
                 report = client.insi.check(tmp_repo)
                 self.assertTrue(report.passed)
                 self.assertEqual(report.findings, [])
+
+    def test_zero_mcp_http_clients_and_watchman_bundle_discovery(self) -> None:
+        _MockIncordHandler.received = []
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockIncordHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}"
+            client = IncordClient(
+                base_url=url,
+                incu_base_url=url,
+                insbx_base_url=url,
+                insi_base_url=url,
+                inbrowse_base_url=url,
+            )
+            client.incu._http._default_headers["X-Mock-Service"] = "incu"
+            client.insbx._http._default_headers["X-Mock-Service"] = "insbx"
+            client.insi._http._default_headers["X-Mock-Service"] = "insi"
+            client.inbrowse._http._default_headers["X-Mock-Service"] = "inbrowse"
+
+            self.assertEqual(client.incu.health()["service"], "incu")
+            self.assertEqual(client.incu.list_windows()["tool"], "list_windows")
+            self.assertEqual(client.incu.call("routine_match", {"phrase": "deploy"})["tool"], "routine_match")
+            self.assertTrue(client.incu.stop()["stopped"])
+
+            self.assertEqual(client.insbx.health()["service"], "insbx")
+            box = client.insbx.create_sandbox(network="deny")
+            self.assertEqual(box["id"], "insbx-1")
+            self.assertEqual(client.insbx.write_file("insbx-1", "out.txt", "hello")["bytes"], 5)
+            self.assertEqual(client.insbx.read_file("insbx-1", "out.txt")["content"], "hello")
+            self.assertEqual(client.insbx.run_in_sandbox("insbx-1", command=["echo", "hi"])["exit_code"], 0)
+            self.assertEqual(client.insbx.destroy_sandbox("insbx-1")["destroyed"], "insbx-1")
+
+            chk = client.insi.http_check(repo=".", stage="security", require_committed=True)
+            self.assertTrue(chk["passed"])
+            self.assertEqual(client.insi.http_lessons_match("FAIL x")["tool"], "insi_lessons_for_error")
+            self.assertEqual(client.insi.http_context(topic="app")["tool"], "insi_context")
+
+            self.assertEqual(client.inbrowse.http_health()["service"], "inbrowse")
+            self.assertEqual(client.inbrowse.http_navigate("https://incord.ai")["url"], "https://incord.ai")
+            self.assertEqual(client.inbrowse.http_markdown()["text"], "# Incord")
+            self.assertEqual(client.inbrowse.http_social_search("github", "incord")["source"], "github")
+            self.assertEqual(client.inbrowse.http_close()["tool"], "browser_close")
+
+            with tempfile.TemporaryDirectory() as tmp_str:
+                bin_dir = Path(tmp_str) / "bin"
+                bin_dir.mkdir(parents=True)
+                wr = executable_name("web-reader")
+                iu = executable_name("incu")
+                ib = executable_name("insbx")
+                (bin_dir / wr).write_text("fake-web-reader")
+                (bin_dir / iu).write_text("fake-incu")
+                (bin_dir / ib).write_text("fake-insbx")
+                env = {"PATH": str(bin_dir), "INCORD_DISABLE_WATCHMAN_DISCOVERY": "1"}
+                self.assertEqual(find_local_binary("inbrowse", env=env), bin_dir / wr)
+                self.assertEqual(find_local_binary("incu", env=env), bin_dir / iu)
+                self.assertEqual(find_local_binary("insbx", env=env), bin_dir / ib)
+                self.assertTrue(
+                    any(p.name == "web-reader.exe" for p in watchman_bundle_candidates("inbrowse", system="Windows", env={"LOCALAPPDATA": tmp_str}))
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

@@ -2,10 +2,15 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { ensureBinary, findLocalBinary } from "./binary.js";
 import { IncordBinaryError } from "./errors.js";
+import { defaultLoopbackUrl, HttpClientOptions, HttpTransport } from "./http.js";
 
 const execFileAsync = promisify(execFile);
 
-export interface InsiClientOptions {
+export type InsiCheckStage = "all" | "tests" | "security";
+
+export interface InsiClientOptions extends Omit<HttpClientOptions, "baseUrl"> {
+  /** Base URL of `insi http` (default: INSI_HTTP_ADDR or http://127.0.0.1:9184). */
+  baseUrl?: string;
   /** Explicit path to the prebuilt `insi` executable (optional; auto-discovered from env/PATH/cache). */
   binaryPath?: string;
   /** Pinned release version used when auto-downloading the signed binary. */
@@ -60,16 +65,27 @@ export interface InsiContextOptions {
 }
 
 /**
- * Thin SDK wrapper around the prebuilt `insi` binary.
+ * Thin SDK wrapper around the prebuilt `insi` binary and `insi http` (`:9184`, 0-MCP).
  * Ships zero Rust engine internals — resolves a local or SHA-256 verified binary
  * and exposes typed methods for deterministic verification (`check`, `ci`, `doctor`, `context`).
  */
 export class InsiClient {
   private readonly opts: InsiClientOptions;
+  private readonly http: HttpTransport;
   private resolvedBin: string | null = null;
 
   constructor(options: InsiClientOptions = {}) {
     this.opts = options;
+    this.http = new HttpTransport({
+      baseUrl: options.baseUrl ?? defaultLoopbackUrl("INSI_HTTP_ADDR", "http://127.0.0.1:9184", options.env),
+      apiKey: options.apiKey,
+      bearerToken: options.bearerToken,
+      timeoutMs: options.timeoutMs ?? 30_000,
+      maxRetries: options.maxRetries,
+      retryBaseDelayMs: options.retryBaseDelayMs,
+      headers: options.headers,
+      fetchImpl: options.fetchImpl,
+    });
   }
 
   /** Resolve or lazily download the verified `insi` binary path. */
@@ -134,10 +150,15 @@ export class InsiClient {
    * Run deterministic zero-AI pre-audit verification (`insi check --repo <dir> --json`).
    * Parses and returns the structured `InsiCheckReport` even when findings fail the gate (exit code 1).
    */
-  async check(repo: string, options?: { timeoutMs?: number }): Promise<InsiCheckReport> {
-    const res = await this.runRaw(["check", "--repo", repo, "--json"], {
-      timeoutMs: options?.timeoutMs,
-    });
+  async check(
+    repo: string,
+    options?: { stage?: InsiCheckStage; requireCommitted?: boolean; timeoutMs?: number },
+  ): Promise<InsiCheckReport> {
+    const args = ["check", "--repo", repo];
+    if (options?.stage) args.push("--stage", options.stage);
+    if (options?.requireCommitted) args.push("--require-committed");
+    args.push("--json");
+    const res = await this.runRaw(args, { timeoutMs: options?.timeoutMs });
     return parseCheckJson(res);
   }
 
@@ -147,15 +168,101 @@ export class InsiClient {
    */
   async checkDocker(
     containerId: string,
-    options?: { workdir?: string; timeoutMs?: number },
+    options?: { workdir?: string; stage?: InsiCheckStage; requireCommitted?: boolean; timeoutMs?: number },
   ): Promise<InsiCheckReport> {
     const args = ["check", "--docker", containerId];
     if (options?.workdir) {
       args.push("--workdir", options.workdir);
     }
+    if (options?.stage) {
+      args.push("--stage", options.stage);
+    }
+    if (options?.requireCommitted) {
+      args.push("--require-committed");
+    }
     args.push("--json");
     const res = await this.runRaw(args, { timeoutMs: options?.timeoutMs });
     return parseCheckJson(res);
+  }
+
+  /** Manage `.insi/config.toml` from CLI (`insi config <path|show|get|set|price> ...`). */
+  config(
+    action: string,
+    argsTail: string[] = [],
+    options?: { repo?: string; timeoutMs?: number },
+  ): Promise<InsiExecResult> {
+    const args = ["config", action, ...argsTail];
+    if (options?.repo) args.push("--repo", options.repo);
+    return this.runRaw(args, { timeoutMs: options?.timeoutMs });
+  }
+
+  /** Query `insi http` liveness (`GET /v1/health`). */
+  httpHealth(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/health");
+  }
+
+  /** Inspect host & repo health via `insi http` (`GET /v1/doctor`). */
+  httpDoctor(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/doctor");
+  }
+
+  /** Run deterministic pre-audit verification via `insi http` (`POST /v1/check`). */
+  httpCheck(req: {
+    repo?: string;
+    docker?: string;
+    workdir?: string;
+    stage?: InsiCheckStage;
+    require_committed?: boolean;
+  } = {}): Promise<InsiCheckReport> {
+    return this.http.request<InsiCheckReport>("/v1/check", { method: "POST", body: req });
+  }
+
+  /** List advisory tools exposed by `insi http` (`GET /v1/tools`). */
+  httpTools(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/tools");
+  }
+
+  /** Call one advisory tool directly over `insi http` (`POST /v1/tools/{name}`). */
+  httpCallTool(name: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>(`/v1/tools/${encodeURIComponent(name)}`, {
+      method: "POST",
+      body: args,
+    });
+  }
+
+  /** Call one advisory tool via unified dispatcher (`POST /v1/call`). */
+  httpCall(name: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/call", {
+      method: "POST",
+      body: { name, arguments: args },
+    });
+  }
+
+  /** Fetch verified lesson briefing over `insi http` (`POST /v1/briefing`). */
+  httpBriefing(req: {
+    topic?: string;
+    before?: string;
+    max_chars?: number;
+  } = {}): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/briefing", { method: "POST", body: req });
+  }
+
+  /** Match lessons against normalized error text over `insi http` (`POST /v1/lessons/match`). */
+  httpLessonsMatch(req: { error: string; topic?: string }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/lessons/match", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Fetch outside context over `insi http` (`POST /v1/context`). */
+  httpContext(req: { topic?: string; query?: string } = {}): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/context", { method: "POST", body: req });
+  }
+
+  /** Gracefully stop the running `insi http` server (`POST /v1/stop`). */
+  httpStop(): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/stop", { method: "POST", body: {} });
   }
 
   /** Run the repository's own GitHub workflow steps locally (`insi ci --json`). */

@@ -1,6 +1,6 @@
 import { httpErrorForStatus, IncordError } from "./errors.js";
 
-export const SDK_VERSION = "0.2.4";
+export const SDK_VERSION = "0.3.0";
 
 export interface HttpClientOptions {
   /** Base URL of the local engine (default: http://127.0.0.1:9180) or Incord Cloud gateway. */
@@ -66,6 +66,18 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
     };
     signal?.addEventListener("abort", onAbort, { once: true });
   });
+}
+
+/** Resolve a loopback HTTP base URL from an optional env var override (adds `http://` if bare host:port). */
+export function defaultLoopbackUrl(
+  envVar: string,
+  fallback: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const raw = env[envVar]?.trim();
+  if (!raw) return fallback;
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw.replace(/\/+$/, "");
+  return `http://${raw}`;
 }
 
 export class HttpTransport {

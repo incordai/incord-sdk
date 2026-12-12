@@ -2,6 +2,23 @@
 
 All notable changes to `@incordai/sdk` and `incord-sdk` are documented in this file.
 
+## [0.3.0] - 2026-12-11
+### Added
+- **Two new engine clients (`client.insbx` & `client.incu`)**:
+  - `InsbxClient` (`@incordai/sdk/insbx` / `incord.InsbxClient`) speaking `insbx http` (`http://127.0.0.1:9190`, `INSBX_HTTP_ADDR`, `0-MCP` REST API for `/v1/health`, `/v1/doctor`, `/v1/check`, `/v1/tools`, `/v1/call`, `/v1/sandboxes*`, `/v1/stop`) plus `insbx` CLI (`doctorCli`, `runCommand`, `runRaw`).
+  - `IncuClient` (`@incordai/sdk/incu` / `incord.IncuClient`) speaking `incu http` (`http://127.0.0.1:9189`, `INCU_HTTP_ADDR`, `0-MCP` REST API for `/v1/health`, `/v1/tools`, `/v1/call`, `/v1/stop`, `listWindows`, `screenshot`, `routineList`, `routineMatch`) plus `incu` CLI.
+  - Registered `"incu"` and `"insbx"` in `BinaryProduct` and `watchmanBundleCandidates` across TS & Python, plus `web-reader` Watchman bundle alias resolution for `inbrowse`.
+  - Added `assets/icons/insbx.svg` and `assets/icons/incu.svg`.
+- **Upgraded `InsiClient` (`client.insi`)**:
+  - Added full `0-MCP` loopback HTTP client (`127.0.0.1:9184` / `INSI_HTTP_ADDR`): `httpHealth`, `httpDoctor`, `httpCheck`, `httpTools`, `httpCallTool`, `httpCall`, `httpBriefing`, `httpLessonsMatch`, `httpContext`, `httpStop`.
+  - Added staged CLI flags (`stage: "all" | "tests" | "security"`, `requireCommitted`) on `check` / `checkDocker`, plus `config()`.
+- **Upgraded `InbrowseClient` (`client.inbrowse`)**:
+  - Added native `0-MCP` HTTP API (`127.0.0.1:9187` / `INBROWSE_HTTP_ADDR`): `httpHealth`, `httpTools`, `httpCallTool`, `httpCall`, `httpNavigate`, `httpSnapshot`, `httpMarkdown`, `httpExtract`, `httpSocialSearch`, `httpOcr`, `httpClose`.
+  - Bumped default binary target to `0.4.2` and added `scrape`, `extract`, `socialSearch`, `socialThread`, `media`, and `ocr` CLI helpers.
+- **Upgraded `InmemClient` (`client.inmem`) & `WatchmanClient` (`client.watchman`)**:
+  - Added peer coordination & orchestrator routes to `InmemClient` (`agentPeers`, `agentMessage`, `agentLive`, `postAgentLive`, `linkRevokeDevice`, `proxyAuthority`, `setProxyAuthority`, `orchPlanContext`, `orchPropose`, `orchApproveProposal`, `orchPause`, `orchResume`, `orchStop`, `orchModels`).
+  - Updated `WatchmanClient` default version to `1.0.9` and added `update`, `login`, `pair`, `devices`, `orch`, `guard`, `handoff`, `recall`, `doctor`, `config`, plus `printTimeoutSecs`/`keepOwnerPopups`/`noPairCheck` options on `run` and `update`/`check`/`json` options on `installConnectors`.
+
 ## [0.2.4] - 2026-12-11
 
 ### Fixed

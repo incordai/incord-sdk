@@ -29,7 +29,7 @@ _NO_HARD_LINKS = frozenset({errno.EPERM, errno.ENOSYS, errno.ENOTSUP, errno.EOPN
 
 @dataclass(frozen=True)
 class BinarySpec:
-    product: str  # "insi" | "inmem" | "incode" | "inveda"
+    product: str  # "insi" | "inmem" | "incode" | "inveda" | "inagent" | "inbrowse" | "incu" | "insbx" | "watchman"
     version: str
     release_repo: str
     checksums: Optional[Mapping[str, str]] = None
@@ -67,6 +67,14 @@ def expected_sha256(checksums: Optional[Mapping[str, str]], file_name: str) -> s
     return want
 
 
+def _bundle_aliases(product: str) -> tuple[str, ...]:
+    if product == "inbrowse":
+        return ("inbrowse", "web-reader")
+    if product == "inmem":
+        return ("inmem", "incord-memory-service")
+    return (product,)
+
+
 def watchman_bundle_candidates(
     product: str,
     *,
@@ -75,7 +83,7 @@ def watchman_bundle_candidates(
 ) -> list[Path]:
     """Standard Watchman Desktop and ~/.incord/bin sidecar locations across macOS, Windows, and Linux."""
     sys_name = system or platform.system()
-    exe = executable_name(product, sys_name)
+    exes = [executable_name(name, sys_name) for name in _bundle_aliases(product)]
     home = Path(env.get("HOME") or env.get("USERPROFILE") or str(Path.home()))
     dirs: list[Path] = [home / ".incord" / "bin"]
 
@@ -97,7 +105,7 @@ def watchman_bundle_candidates(
     else:
         dirs.extend([home / ".local" / "bin", Path("/usr/local/bin"), Path("/usr/bin")])
 
-    return [d / exe for d in dirs]
+    return [d / exe for d in dirs for exe in exes]
 
 
 def find_local_binary(
@@ -118,9 +126,10 @@ def find_local_binary(
             if p.is_file():
                 return p
 
-    on_path = shutil.which(executable_name(product), path=env.get("PATH"))
-    if on_path:
-        return Path(on_path)
+    for alias in _bundle_aliases(product):
+        on_path = shutil.which(executable_name(alias), path=env.get("PATH"))
+        if on_path:
+            return Path(on_path)
 
     if env.get("INCORD_DISABLE_WATCHMAN_DISCOVERY") != "1":
         for bundled in watchman_bundle_candidates(product, env=env):

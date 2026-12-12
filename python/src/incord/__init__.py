@@ -19,16 +19,18 @@ from .errors import (
 from .inagent import InagentClient
 from .inbrowse import InbrowseClient, InbrowseExecResult
 from .incode import IncodeClient, IncodeExecResult, IncodeTaskResult, IncodeTaskUsage
+from .incu import IncuClient, IncuExecResult
 from .inmem import InmemClient
+from .insbx import InsbxClient, InsbxExecResult
 from .insi import InsiCheckReport, InsiClient, InsiExecResult
 from .inveda import InvedaClient
 from .watchman import WatchmanClient, WatchmanRunResult
 
-__version__ = "0.2.4"
+__version__ = "0.3.0"
 
 
 class IncordClient:
-    """Unified thin client exposing `inmem`, `insi`, `inveda`, `incode`, and `inagent`."""
+    """Unified thin client exposing `watchman`, `inmem`, `insi`, `insbx`, `inveda`, `incode`, `incu`, `inbrowse`, and `inagent`."""
 
     def __init__(
         self,
@@ -39,15 +41,25 @@ class IncordClient:
         timeout: float = 30.0,
         max_retries: int = 2,
         insi_binary_path: Optional[str | Path] = None,
+        insi_base_url: Optional[str] = None,
         insi_checksums: Optional[Mapping[str, str]] = None,
         insi_download_base: Optional[str] = None,
+        insbx_binary_path: Optional[str | Path] = None,
+        insbx_base_url: Optional[str] = None,
+        insbx_checksums: Optional[Mapping[str, str]] = None,
+        insbx_download_base: Optional[str] = None,
         inveda_mode: str = "embedded",
         inveda_base_url: Optional[str] = None,
         incode_binary_path: Optional[str | Path] = None,
         incode_checksums: Optional[Mapping[str, str]] = None,
         incode_download_base: Optional[str] = None,
+        incu_binary_path: Optional[str | Path] = None,
+        incu_base_url: Optional[str] = None,
+        incu_checksums: Optional[Mapping[str, str]] = None,
+        incu_download_base: Optional[str] = None,
         inagent_base_url: str = "http://127.0.0.1:9186",
         inbrowse_binary_path: Optional[str | Path] = None,
+        inbrowse_base_url: Optional[str] = None,
         watchman_binary_path: Optional[str | Path] = None,
     ) -> None:
         self.inmem = InmemClient(
@@ -59,8 +71,23 @@ class IncordClient:
         )
         self.insi = InsiClient(
             binary_path=insi_binary_path,
+            base_url=insi_base_url,
+            api_key=api_key,
+            bearer_token=bearer_token,
+            http_timeout=timeout,
+            max_retries=max_retries,
             checksums=insi_checksums,
             download_base=insi_download_base,
+        )
+        self.insbx = InsbxClient(
+            binary_path=insbx_binary_path,
+            base_url=insbx_base_url,
+            api_key=api_key,
+            bearer_token=bearer_token,
+            timeout=timeout,
+            max_retries=max_retries,
+            checksums=insbx_checksums,
+            download_base=insbx_download_base,
         )
         self.inveda = InvedaClient(
             mode=inveda_mode,
@@ -79,6 +106,16 @@ class IncordClient:
             bearer_token=bearer_token,
             max_retries=max_retries,
         )
+        self.incu = IncuClient(
+            binary_path=incu_binary_path,
+            base_url=incu_base_url,
+            api_key=api_key,
+            bearer_token=bearer_token,
+            timeout=timeout,
+            max_retries=max_retries,
+            checksums=incu_checksums,
+            download_base=incu_download_base,
+        )
         self.inagent = InagentClient(
             base_url=inagent_base_url,
             api_key=api_key,
@@ -86,7 +123,14 @@ class IncordClient:
             timeout=timeout,
             max_retries=max_retries,
         )
-        self.inbrowse = InbrowseClient(binary_path=inbrowse_binary_path)
+        self.inbrowse = InbrowseClient(
+            binary_path=inbrowse_binary_path,
+            base_url=inbrowse_base_url,
+            api_key=api_key,
+            bearer_token=bearer_token,
+            http_timeout=timeout,
+            max_retries=max_retries,
+        )
         self.watchman = WatchmanClient(binary_path=watchman_binary_path)
 
 
@@ -109,7 +153,11 @@ __all__ = [
     "IncordRateLimitError",
     "IncordServerError",
     "IncordValidationError",
+    "IncuClient",
+    "IncuExecResult",
     "InmemClient",
+    "InsbxClient",
+    "InsbxExecResult",
     "InsiCheckReport",
     "InsiClient",
     "InsiExecResult",

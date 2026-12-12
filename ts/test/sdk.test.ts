@@ -16,9 +16,11 @@ import {
   archiveName,
   ensureBinary,
   executableName,
+  findLocalBinary,
   parseIncodeTaskResult,
   rustTarget,
   sha256Hex,
+  watchmanBundleCandidates,
 } from "../src/index.js";
 
 function startMockServer() {
@@ -32,6 +34,164 @@ function startMockServer() {
       const raw = Buffer.concat(chunks).toString("utf8");
       const body = raw ? JSON.parse(raw) : null;
       received.push({ method: req.method ?? "GET", url: req.url ?? "/", headers: req.headers, body });
+
+      const mockSvc = String(req.headers["x-mock-service"] ?? "");
+      if (mockSvc === "incu") {
+        if (req.url === "/v1/health") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, service: "incu", stopped: false, tier: "workspace-write", version: "0.1.0" }));
+          return;
+        }
+        if (req.url === "/v1/tools") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tools: [{ name: "list_windows" }, { name: "routine_match" }] }));
+          return;
+        }
+        if (req.url === "/v1/tools/list_windows" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: "list_windows", result: [{ id: "w-1", title: "Editor" }] }));
+          return;
+        }
+        if (req.url === "/v1/call" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: body?.tool, result: { matched: false } }));
+          return;
+        }
+        if (req.url === "/v1/stop" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, stopped: true }));
+          return;
+        }
+      }
+
+      if (mockSvc === "insbx") {
+        if (req.url === "/v1/health") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, service: "insbx", network: "deny", max_wall_secs: 600, keep: false, version: "0.1.0" }));
+          return;
+        }
+        if (req.url === "/v1/doctor") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, gaps: [] }));
+          return;
+        }
+        if (req.url === "/v1/check" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, gaps: [] }));
+          return;
+        }
+        if (req.url === "/v1/tools") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tools: [{ name: "sandbox_create" }, { name: "sandbox_run" }] }));
+          return;
+        }
+        if (req.url === "/v1/sandboxes" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, id: "insbx-1", network: body?.network ?? "deny" }));
+          return;
+        }
+        if (req.url === "/v1/sandboxes/insbx-1" && req.method === "GET") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, id: "insbx-1", runs: 0 }));
+          return;
+        }
+        if (req.url === "/v1/sandboxes/insbx-1/run" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, exit_code: 0, stdout: "confined\n", command: body?.command }));
+          return;
+        }
+        if (req.url === "/v1/sandboxes/insbx-1/files" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, written: body?.path, bytes: String(body?.content ?? "").length }));
+          return;
+        }
+        if (req.url?.startsWith("/v1/sandboxes/insbx-1/files") && req.method === "GET") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, path: "out.txt", content: "hello" }));
+          return;
+        }
+        if (req.url === "/v1/sandboxes/insbx-1" && req.method === "DELETE") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, destroyed: "insbx-1" }));
+          return;
+        }
+        if (req.url === "/v1/stop" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, stopped: true }));
+          return;
+        }
+      }
+
+      if (mockSvc === "insi") {
+        if (req.url === "/v1/health") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, service: "insi", version: "0.1.0" }));
+          return;
+        }
+        if (req.url === "/v1/doctor") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, checks: [] }));
+          return;
+        }
+        if (req.url === "/v1/check" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ passed: true, findings: [], notes: [`stage=${body?.stage ?? "all"}`] }));
+          return;
+        }
+        if (req.url === "/v1/briefing" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: "insi_briefing", text: "Prior lesson" }));
+          return;
+        }
+        if (req.url === "/v1/lessons/match" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: "insi_lessons_for_error", text: "Match 1" }));
+          return;
+        }
+        if (req.url === "/v1/context" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: "insi_context", text: "Repo context" }));
+          return;
+        }
+        if (req.url === "/v1/stop" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, stopped: true }));
+          return;
+        }
+      }
+
+      if (mockSvc === "inbrowse") {
+        if (req.url === "/health") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, service: "inbrowse", version: "0.4.2", tabs: 1 }));
+          return;
+        }
+        if (req.url === "/v1/tools") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, count: 43, tools: [{ name: "browser_navigate" }] }));
+          return;
+        }
+        if (req.url === "/v1/navigate" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: "browser_navigate", url: body?.url }));
+          return;
+        }
+        if (req.url === "/v1/markdown" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: "browser_markdown", text: "# Incord" }));
+          return;
+        }
+        if (req.url === "/v1/social/search" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: "social_search", source: body?.source, rows: [] }));
+          return;
+        }
+        if (req.url === "/v1/close" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, tool: "browser_close" }));
+          return;
+        }
+      }
 
       if (req.url === "/v1/memory/health") {
         // First hit simulates transient 429 rate limit with Retry-After: 0 to prove automatic retry.
@@ -149,6 +309,32 @@ function startMockServer() {
       if (req.url === "/v1/link/pair/start" && req.method === "POST") {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, code: "123456", url: "https://incord.ai/pair/123456" }));
+        return;
+      }
+
+      if (req.url === "/v1/link/devices/dev-1" && req.method === "DELETE") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, revoked: "dev-1" }));
+        return;
+      }
+      if (req.url?.startsWith("/v1/agents/peers")) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ live: [{ session: "sess-1", idle_secs: 2 }] }));
+        return;
+      }
+      if (req.url === "/v1/agents/message" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ sent_to: [body?.to], verified: true }));
+        return;
+      }
+      if (req.url?.startsWith("/v1/owner/proxy/authority")) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, level: body?.level ?? 2, on: true, mode: "decide" }));
+        return;
+      }
+      if (req.url === "/v1/orch/models") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ models: [{ id: "gemini-4-hydrogen" }] }));
         return;
       }
 
@@ -301,6 +487,16 @@ describe("@incordai/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience",
       assert.ok(Array.isArray(linkDevs.devices));
       const pair = await client.inmem.linkPairStart();
       assert.equal(pair.code, "123456");
+      const revoked = await client.inmem.linkRevokeDevice("dev-1");
+      assert.equal(revoked.revoked, "dev-1");
+      const peers = await client.inmem.agentPeers({ cwd: "/repo/app" });
+      assert.ok(Array.isArray(peers.live));
+      const msgRes = await client.inmem.agentMessage({ to: "sess-1", text: "Sync tests", cwd: "/repo/app" });
+      assert.equal(msgRes.verified, true);
+      const authLvl = await client.inmem.setProxyAuthority("/repo/app", 2);
+      assert.equal(authLvl.level, 2);
+      const orchModels = await client.inmem.orchModels();
+      assert.ok(Array.isArray(orchModels.models));
 
       // Embedded Inveda
       const cats = await client.inveda.categories();
@@ -483,6 +679,70 @@ describe("@incordai/sdk binary verification, InsiClient & IncodeClient", () => {
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
       }
+    }
+  });
+
+  it("supports 0-MCP HTTP clients (Incu, Insbx, Insi, Inbrowse) and web-reader/incu/insbx discovery", async () => {
+    const srv = await startMockServer();
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "incord-sdk-discovery-"));
+    try {
+      const client = new IncordClient({
+        baseUrl: srv.url,
+        incu: { baseUrl: srv.url, headers: { "x-mock-service": "incu" } },
+        insbx: { baseUrl: srv.url, headers: { "x-mock-service": "insbx" } },
+        insi: { baseUrl: srv.url, headers: { "x-mock-service": "insi" } },
+        inbrowse: { baseUrl: srv.url, headers: { "x-mock-service": "inbrowse" } },
+      });
+
+      const incuHealth = await client.incu.health();
+      assert.equal(incuHealth.service, "incu");
+      const winList = await client.incu.listWindows();
+      assert.equal(winList.tool, "list_windows");
+      const routine = await client.incu.call("routine_match", { phrase: "deploy app" });
+      assert.equal(routine.tool, "routine_match");
+      assert.equal((await client.incu.stop()).stopped, true);
+
+      const boxHealth = await client.insbx.health();
+      assert.equal(boxHealth.service, "insbx");
+      const box = await client.insbx.createSandbox({ network: "deny" });
+      assert.equal(box.id, "insbx-1");
+      const written = await client.insbx.writeFile("insbx-1", "out.txt", "hello");
+      assert.equal(written.bytes, 5);
+      const read = await client.insbx.readFile("insbx-1", "out.txt");
+      assert.equal(read.content, "hello");
+      const runRes = await client.insbx.runInSandbox("insbx-1", { command: ["echo", "confined"] });
+      assert.equal(runRes.exit_code, 0);
+      assert.equal((await client.insbx.destroySandbox("insbx-1")).destroyed, "insbx-1");
+
+      const insiCheck = await client.insi.httpCheck({ repo: ".", stage: "security", require_committed: true });
+      assert.equal(insiCheck.passed, true);
+      assert.equal((await client.insi.httpLessonsMatch({ error: "FAIL x" })).tool, "insi_lessons_for_error");
+      assert.equal((await client.insi.httpContext({ topic: "app" })).tool, "insi_context");
+
+      assert.equal((await client.inbrowse.httpHealth()).service, "inbrowse");
+      assert.equal((await client.inbrowse.httpNavigate({ url: "https://incord.ai" })).url, "https://incord.ai");
+      assert.equal((await client.inbrowse.httpMarkdown()).text, "# Incord");
+      assert.equal((await client.inbrowse.httpSocialSearch({ source: "github", query: "incord" })).source, "github");
+      assert.equal((await client.inbrowse.httpClose()).tool, "browser_close");
+
+      // Verify web-reader alias + incu/insbx bundle resolution without network calls
+      const binDir = path.join(tmp, "bin");
+      fs.mkdirSync(binDir, { recursive: true });
+      const webReaderExe = executableName("web-reader" as never);
+      const incuExe = executableName("incu");
+      const insbxExe = executableName("insbx");
+      fs.writeFileSync(path.join(binDir, webReaderExe), "fake-web-reader");
+      fs.writeFileSync(path.join(binDir, incuExe), "fake-incu");
+      fs.writeFileSync(path.join(binDir, insbxExe), "fake-insbx");
+
+      const env = { PATH: binDir, INCORD_DISABLE_WATCHMAN_DISCOVERY: "1" };
+      assert.equal(findLocalBinary("inbrowse", { env }), path.join(binDir, webReaderExe));
+      assert.equal(findLocalBinary("incu", { env }), path.join(binDir, incuExe));
+      assert.equal(findLocalBinary("insbx", { env }), path.join(binDir, insbxExe));
+      assert.ok(watchmanBundleCandidates("inbrowse", "win32", { LOCALAPPDATA: tmp }).some((p) => p.endsWith("web-reader.exe")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      await srv.close();
     }
   });
 });

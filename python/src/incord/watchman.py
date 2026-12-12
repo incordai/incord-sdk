@@ -31,13 +31,13 @@ class WatchmanRunResult:
 
 
 class WatchmanClient:
-    """Drives the unified `watchman` headless CLI (all 6 connectors, setup, run, orch, config)."""
+    """Drives the unified `watchman` headless CLI (all 8 connectors, updater, pair, orch, guard, setup, run)."""
 
     def __init__(
         self,
         *,
         binary_path: Optional[str | Path] = None,
-        version: str = "1.0.7",
+        version: str = "1.0.9",
         release_repo: str = "incordai/Watchman",
         checksums: Optional[Mapping[str, str]] = None,
         download_base: Optional[str] = None,
@@ -114,19 +114,112 @@ class WatchmanClient:
         *,
         from_dir: Optional[str | Path] = None,
         base_url: Optional[str] = None,
+        update: bool = False,
+        check: bool = False,
+        json_output: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         args = ["install-connectors"]
         if from_dir is not None:
             args.extend(["--from-dir", str(from_dir)])
         if base_url is not None:
             args.extend(["--base-url", base_url])
+        if update:
+            args.append("--update")
+        if check:
+            args.append("--check")
+        if json_output:
+            args.append("--json")
         return self.run_raw(args, timeout=300.0)
+
+    def update(
+        self,
+        *,
+        check: bool = False,
+        json_output: bool = False,
+        from_dir: Optional[str | Path] = None,
+        base_url: Optional[str] = None,
+    ) -> subprocess.CompletedProcess[str]:
+        args = ["update"]
+        if from_dir is not None:
+            args.extend(["--from-dir", str(from_dir)])
+        if base_url is not None:
+            args.extend(["--base-url", base_url])
+        if check:
+            args.append("--check")
+        if json_output:
+            args.append("--json")
+        return self.run_raw(args, timeout=300.0)
+
+    def login(self, *, cloud: Optional[str] = None, no_pair: bool = False) -> subprocess.CompletedProcess[str]:
+        args = ["login"]
+        if cloud is not None:
+            args.extend(["--cloud", cloud])
+        if no_pair:
+            args.append("--no-pair")
+        return self.run_raw(args, timeout=300.0)
+
+    def pair(
+        self,
+        *,
+        wait: bool = False,
+        json_output: bool = False,
+        cloud: Optional[str] = None,
+    ) -> subprocess.CompletedProcess[str]:
+        args = ["pair"]
+        if wait:
+            args.append("--wait")
+        if json_output:
+            args.append("--json")
+        if cloud is not None:
+            args.extend(["--cloud", cloud])
+        return self.run_raw(args, timeout=210.0 if wait else 30.0)
+
+    def devices(
+        self,
+        *,
+        json_output: bool = False,
+        revoke_id: Optional[str] = None,
+    ) -> subprocess.CompletedProcess[str]:
+        args = ["devices"]
+        if revoke_id is not None:
+            args.extend(["revoke", revoke_id])
+        elif json_output:
+            args.append("--json")
+        return self.run_raw(args, timeout=30.0)
+
+    def orch(self, args: Sequence[str], *, cwd: Optional[str | Path] = None) -> subprocess.CompletedProcess[str]:
+        return self.run_raw(["orch", *args], cwd=cwd, timeout=60.0)
+
+    def guard(self, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        return self.run_raw(["guard", *args], timeout=30.0)
+
+    def handoff(
+        self,
+        args: Sequence[str],
+        *,
+        cwd: Optional[str | Path] = None,
+    ) -> subprocess.CompletedProcess[str]:
+        return self.run_raw(["handoff", *args], cwd=cwd, timeout=30.0)
+
+    def recall(
+        self,
+        query: Sequence[str],
+        *,
+        cwd: Optional[str | Path] = None,
+    ) -> subprocess.CompletedProcess[str]:
+        return self.run_raw(["recall", *query], cwd=cwd, timeout=30.0)
+
+    def doctor(self, args: Sequence[str] = ()) -> subprocess.CompletedProcess[str]:
+        return self.run_raw(["doctor", *args], timeout=30.0)
+
+    def config(self, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        return self.run_raw(["config", *args], timeout=30.0)
 
     def setup(self, *, json_output: bool = True) -> subprocess.CompletedProcess[str]:
         args = ["setup"]
         if json_output:
             args.append("--json")
-        return self.run_raw(args, timeout=60.0)
+        return self.run_raw(args, timeout=300.0)
 
     def run(
         self,
@@ -141,8 +234,11 @@ class WatchmanClient:
         effort: Optional[str] = None,
         idle_timeout_secs: int = 300,
         retries: int = 1,
+        print_timeout_secs: Optional[int] = None,
         enable_auditor: bool = True,
         ephemeral_inmem: bool = False,
+        keep_owner_popups: bool = False,
+        no_pair_check: bool = False,
         env: Optional[Mapping[str, str]] = None,
         timeout: Optional[float] = None,
     ) -> WatchmanRunResult:
@@ -170,10 +266,16 @@ class WatchmanClient:
             args.extend(["--fallback-model", fallback_model])
         if effort:
             args.extend(["--effort", effort])
+        if print_timeout_secs is not None:
+            args.extend(["--print-timeout", str(int(print_timeout_secs))])
         if not enable_auditor:
             args.append("--no-auditor")
         if ephemeral_inmem:
             args.append("--ephemeral-inmem")
+        if keep_owner_popups:
+            args.append("--keep-owner-popups")
+        if no_pair_check:
+            args.append("--no-pair-check")
 
         proc = self.run_raw(args, cwd=workdir, env=env, timeout=timeout)
         report: dict[str, Any] = {}

@@ -13,6 +13,8 @@ export type BinaryProduct =
   | "inveda"
   | "inagent"
   | "inbrowse"
+  | "incu"
+  | "insbx"
   | "watchman";
 
 export interface BinarySpec {
@@ -29,6 +31,8 @@ export interface BinarySpec {
   /** Explicit binary path (bypasses download/cache when provided). */
   binaryPath?: string;
 }
+
+export type BinaryInstallOptions = Partial<Omit<BinarySpec, "product">>;
 
 const TARGET_TABLE: Record<string, string> = {
   "linux-x64": "x86_64-unknown-linux-gnu",
@@ -85,16 +89,23 @@ function tarBinary(platform: NodeJS.Platform = process.platform, env: NodeJS.Pro
   return path.join(root, "System32", "tar.exe");
 }
 
+function bundleAliases(product: BinaryProduct): BinaryProduct[] {
+  if (product === "inbrowse") return ["inbrowse", "web-reader" as BinaryProduct];
+  if (product === "inmem") return ["inmem", "incord-memory-service" as BinaryProduct];
+  return [product];
+}
+
 /**
  * Standard Watchman Desktop & `~/.incord/bin` install locations where bundled sidecar binaries
- * (`insi`, `incode`, `inmem`, `inagent`, `inveda`) live across macOS, Windows, and Linux.
+ * (`insi`, `insbx`, `incode`, `incu`, `inmem`, `inagent`, `inveda`, `inbrowse`/`web-reader`) live
+ * across macOS, Windows, and Linux.
  */
 export function watchmanBundleCandidates(
   product: BinaryProduct,
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {
-  const exe = executableName(product, platform);
+  const exes = bundleAliases(product).map((name) => executableName(name, platform));
   const home = env.HOME || env.USERPROFILE || os.homedir();
   const dirs: string[] = [path.join(home, ".incord", "bin")];
 
@@ -120,7 +131,7 @@ export function watchmanBundleCandidates(
     dirs.push(path.join(home, ".local", "bin"), "/usr/local/bin", "/usr/bin");
   }
 
-  return dirs.map((d) => path.join(d, exe));
+  return dirs.flatMap((d) => exes.map((exe) => path.join(d, exe)));
 }
 
 /**
@@ -147,11 +158,14 @@ export function findLocalBinary(
     }
   }
 
+  const aliases = bundleAliases(product).map((name) => executableName(name));
   const pathDirs = (env.PATH ?? env.Path ?? "").split(path.delimiter).filter(Boolean);
   for (const dir of pathDirs) {
-    const full = path.join(dir, exe);
-    if (fs.existsSync(full) && fs.statSync(full).isFile()) {
-      return full;
+    for (const aliasExe of aliases) {
+      const full = path.join(dir, aliasExe);
+      if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+        return full;
+      }
     }
   }
 

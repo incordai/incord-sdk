@@ -26,8 +26,11 @@ export interface WatchmanRunOptions {
   effort?: string;
   idleTimeoutSecs?: number;
   retries?: number;
+  printTimeoutSecs?: number;
   enableAuditor?: boolean;
   ephemeralInmem?: boolean;
+  keepOwnerPopups?: boolean;
+  noPairCheck?: boolean;
   timeoutMs?: number;
 }
 
@@ -38,7 +41,7 @@ export interface WatchmanRunResult {
   stderr: string;
 }
 
-/** Thin SDK wrapper around the unified headless `watchman` binary (all 6 connectors, setup, run, orch). */
+/** Thin SDK wrapper around the unified headless `watchman` binary (all 8 connectors, auto-updater, pairing, orch, setup, run). */
 export class WatchmanClient {
   private resolvedPath?: string;
 
@@ -55,7 +58,7 @@ export class WatchmanClient {
     const resolved = await ensureBinary(
       {
         product: "watchman",
-        version: this.options.version ?? "1.0.7",
+        version: this.options.version ?? "1.0.9",
         releaseRepo: this.options.releaseRepo ?? "incordai/Watchman",
         checksums: this.options.checksums,
         downloadBase: this.options.downloadBase,
@@ -98,15 +101,93 @@ export class WatchmanClient {
     return JSON.parse(res.stdout) as Record<string, unknown>;
   }
 
-  installConnectors(options?: { fromDir?: string; baseUrl?: string }) {
+  /** Auto-install or upgrade all 8 connectors, scanners (`gitleaks`, `trivy`, `mailpit`), and host CLIs (`gh`, `docker`, `colima`). */
+  installConnectors(options?: {
+    fromDir?: string;
+    baseUrl?: string;
+    update?: boolean;
+    check?: boolean;
+    json?: boolean;
+  }) {
     const args = ["install-connectors"];
     if (options?.fromDir) args.push("--from-dir", options.fromDir);
     if (options?.baseUrl) args.push("--base-url", options.baseUrl);
+    if (options?.update) args.push("--update");
+    if (options?.check) args.push("--check");
+    if (options?.json) args.push("--json");
     return this.runRaw(args, { timeoutMs: 300_000 });
   }
 
+  /** Update Watchman CLI, connectors, sidecars, host CLIs, and model packs (`watchman update`). */
+  update(options?: { check?: boolean; json?: boolean; fromDir?: string; baseUrl?: string }) {
+    const args = ["update"];
+    if (options?.fromDir) args.push("--from-dir", options.fromDir);
+    if (options?.baseUrl) args.push("--base-url", options.baseUrl);
+    if (options?.check) args.push("--check");
+    if (options?.json) args.push("--json");
+    return this.runRaw(args, { timeoutMs: 300_000 });
+  }
+
+  /** Sign headless machine into incord.ai (`watchman login`). */
+  login(options?: { cloud?: string; noPair?: boolean }) {
+    const args = ["login"];
+    if (options?.cloud) args.push("--cloud", options.cloud);
+    if (options?.noPair) args.push("--no-pair");
+    return this.runRaw(args, { timeoutMs: 300_000 });
+  }
+
+  /** Generate Owner Mobile App pairing QR code / link (`watchman pair`). */
+  pair(options?: { wait?: boolean; json?: boolean; cloud?: string }) {
+    const args = ["pair"];
+    if (options?.wait) args.push("--wait");
+    if (options?.json) args.push("--json");
+    if (options?.cloud) args.push("--cloud", options.cloud);
+    return this.runRaw(args, { timeoutMs: options?.wait ? 210_000 : 30_000 });
+  }
+
+  /** List or revoke paired Owner Mobile App devices (`watchman devices`). */
+  devices(options?: { json?: boolean; revokeId?: string }) {
+    const args = ["devices"];
+    if (options?.revokeId) {
+      args.push("revoke", options.revokeId);
+    } else if (options?.json) {
+      args.push("--json");
+    }
+    return this.runRaw(args, { timeoutMs: 30_000 });
+  }
+
+  /** Drive Watchman multi-worker Orchestrator CLI (`watchman orch ...`). */
+  orch(args: string[], options?: { cwd?: string }) {
+    return this.runRaw(["orch", ...args], { cwd: options?.cwd, timeoutMs: 60_000 });
+  }
+
+  /** Control deterministic guards (`watchman guard ...`). */
+  guard(args: string[]) {
+    return this.runRaw(["guard", ...args], { timeoutMs: 30_000 });
+  }
+
+  /** Read or write session handoff (`watchman handoff ...`). */
+  handoff(args: string[], options?: { cwd?: string }) {
+    return this.runRaw(["handoff", ...args], { cwd: options?.cwd, timeoutMs: 30_000 });
+  }
+
+  /** Query Watchman memory from CLI (`watchman recall ...`). */
+  recall(query: string[], options?: { cwd?: string }) {
+    return this.runRaw(["recall", ...query], { cwd: options?.cwd, timeoutMs: 30_000 });
+  }
+
+  /** Run Watchman diagnostics (`watchman doctor ...`). */
+  doctor(args: string[] = []) {
+    return this.runRaw(["doctor", ...args], { timeoutMs: 30_000 });
+  }
+
+  /** Configure Watchman or connectors (`watchman config ...`). */
+  config(args: string[]) {
+    return this.runRaw(["config", ...args], { timeoutMs: 30_000 });
+  }
+
   setup(jsonOutput = true) {
-    return this.runRaw(jsonOutput ? ["setup", "--json"] : ["setup"], { timeoutMs: 60_000 });
+    return this.runRaw(jsonOutput ? ["setup", "--json"] : ["setup"], { timeoutMs: 300_000 });
   }
 
   async run(prompt: string, options: WatchmanRunOptions = {}): Promise<WatchmanRunResult> {
@@ -130,8 +211,13 @@ export class WatchmanClient {
     if (options.auditorModel) args.push("--auditor-model", options.auditorModel);
     if (options.fallbackModel) args.push("--fallback-model", options.fallbackModel);
     if (options.effort) args.push("--effort", options.effort);
+    if (options.printTimeoutSecs !== undefined) {
+      args.push("--print-timeout", String(options.printTimeoutSecs));
+    }
     if (options.enableAuditor === false) args.push("--no-auditor");
     if (options.ephemeralInmem) args.push("--ephemeral-inmem");
+    if (options.keepOwnerPopups) args.push("--keep-owner-popups");
+    if (options.noPairCheck) args.push("--no-pair-check");
 
     const res = await this.runRaw(args, { cwd: options.workdir, timeoutMs: options.timeoutMs });
     let report: Record<string, unknown> = {};

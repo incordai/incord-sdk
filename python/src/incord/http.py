@@ -13,9 +13,19 @@ from typing import Any, Mapping, Optional
 
 from .errors import IncordError, http_error_for_status
 
-SDK_VERSION = "0.2.4"
+SDK_VERSION = "0.3.0"
 _RETRYABLE_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
 _RETRY_AFTER_RE = re.compile(r"retry_after_secs=(\d+(?:\.\d+)?)")
+
+
+def loopback_base_url(env_var: str, fallback: str, env: Mapping[str, str]) -> str:
+    """Resolve a loopback HTTP base URL from an env var (prepends `http://` if bare host:port)."""
+    raw = env.get(env_var, "").strip()
+    if not raw:
+        return fallback
+    if raw.startswith(("http://", "https://")):
+        return raw.rstrip("/")
+    return f"http://{raw}"
 
 
 def _parse_retry_after(header_val: Optional[str], message: str) -> Optional[float]:

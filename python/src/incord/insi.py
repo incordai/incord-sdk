@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
 from .binary import BinarySpec, ensure_binary, find_local_binary
 from .errors import IncordBinaryError
+from .http import HttpTransport, loopback_base_url
 
 
 @dataclass(frozen=True)
@@ -28,7 +30,7 @@ class InsiExecResult:
 
 
 class InsiClient:
-    """Resolves a local or SHA-256 verified `insi` binary and exposes typed verification calls."""
+    """Resolves a local or SHA-256 verified `insi` binary and exposes CLI + `:9184` 0-MCP HTTP calls."""
 
     def __init__(
         self,
@@ -41,6 +43,12 @@ class InsiClient:
         cache_dir: Optional[str | Path] = None,
         timeout: float = 180.0,
         env: Optional[Mapping[str, str]] = None,
+        base_url: Optional[str] = None,
+        api_key: Optional[str] = None,
+        bearer_token: Optional[str] = None,
+        http_timeout: float = 30.0,
+        max_retries: int = 2,
+        headers: Optional[Mapping[str, str]] = None,
     ) -> None:
         self._binary_path = Path(binary_path) if binary_path else None
         self._version = version
@@ -51,6 +59,14 @@ class InsiClient:
         self._timeout = timeout
         self._env = dict(env) if env is not None else None
         self._resolved: Optional[Path] = None
+        self._http = HttpTransport(
+            base_url=base_url or loopback_base_url("INSI_HTTP_ADDR", "http://127.0.0.1:9184", self._env or os.environ),
+            api_key=api_key,
+            bearer_token=bearer_token,
+            timeout=http_timeout,
+            max_retries=max_retries,
+            headers=headers,
+        )
 
     def resolve_binary(self) -> Path:
         if self._resolved is not None:
@@ -102,8 +118,21 @@ class InsiClient:
         except Exception as exc:
             raise IncordBinaryError(f"Failed executing insi {' '.join(args)}: {exc}") from exc
 
-    def check(self, repo: str | Path, *, timeout: Optional[float] = None) -> InsiCheckReport:
-        res = self.run_raw(["check", "--repo", str(repo), "--json"], timeout=timeout)
+    def check(
+        self,
+        repo: str | Path,
+        *,
+        stage: Optional[str] = None,
+        require_committed: bool = False,
+        timeout: Optional[float] = None,
+    ) -> InsiCheckReport:
+        args = ["check", "--repo", str(repo)]
+        if stage:
+            args.extend(["--stage", stage])
+        if require_committed:
+            args.append("--require-committed")
+        args.append("--json")
+        res = self.run_raw(args, timeout=timeout)
         return _parse_check_report(res)
 
     def check_docker(
@@ -111,14 +140,115 @@ class InsiClient:
         container_id: str,
         *,
         workdir: Optional[str] = None,
+        stage: Optional[str] = None,
+        require_committed: bool = False,
         timeout: Optional[float] = None,
     ) -> InsiCheckReport:
         args = ["check", "--docker", container_id]
         if workdir:
             args.extend(["--workdir", workdir])
+        if stage:
+            args.extend(["--stage", stage])
+        if require_committed:
+            args.append("--require-committed")
         args.append("--json")
         res = self.run_raw(args, timeout=timeout)
         return _parse_check_report(res)
+
+    def config(
+        self,
+        action: str,
+        *args_tail: str,
+        repo: Optional[str | Path] = None,
+        timeout: Optional[float] = None,
+    ) -> InsiExecResult:
+        args = ["config", action, *args_tail]
+        if repo is not None:
+            args.extend(["--repo", str(repo)])
+        return self.run_raw(args, timeout=timeout)
+
+    def http_health(self) -> dict[str, Any]:
+        return self._http.request("/v1/health")
+
+    def http_doctor(self) -> dict[str, Any]:
+        return self._http.request("/v1/doctor")
+
+    def http_check(
+        self,
+        *,
+        repo: Optional[str | Path] = None,
+        docker: Optional[str] = None,
+        workdir: Optional[str] = None,
+        stage: Optional[str] = None,
+        require_committed: Optional[bool] = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        if repo is not None:
+            body["repo"] = str(repo)
+        if docker is not None:
+            body["docker"] = docker
+        if workdir is not None:
+            body["workdir"] = workdir
+        if stage is not None:
+            body["stage"] = stage
+        if require_committed is not None:
+            body["require_committed"] = require_committed
+        return self._http.request("/v1/check", method="POST", body=body)
+
+    def http_tools(self) -> dict[str, Any]:
+        return self._http.request("/v1/tools")
+
+    def http_call_tool(self, name: str, args: Optional[Mapping[str, Any]] = None) -> dict[str, Any]:
+        return self._http.request(
+            f"/v1/tools/{urllib.parse.quote(name, safe='')}",
+            method="POST",
+            body=dict(args or {}),
+        )
+
+    def http_call(self, name: str, args: Optional[Mapping[str, Any]] = None) -> dict[str, Any]:
+        return self._http.request(
+            "/v1/call",
+            method="POST",
+            body={"name": name, "arguments": dict(args or {})},
+        )
+
+    def http_briefing(
+        self,
+        *,
+        topic: Optional[str] = None,
+        before: Optional[str] = None,
+        max_chars: Optional[int] = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        if topic is not None:
+            body["topic"] = topic
+        if before is not None:
+            body["before"] = before
+        if max_chars is not None:
+            body["max_chars"] = int(max_chars)
+        return self._http.request("/v1/briefing", method="POST", body=body)
+
+    def http_lessons_match(self, error: str, *, topic: Optional[str] = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"error": error}
+        if topic is not None:
+            body["topic"] = topic
+        return self._http.request("/v1/lessons/match", method="POST", body=body)
+
+    def http_context(
+        self,
+        *,
+        topic: Optional[str] = None,
+        query: Optional[str] = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        if topic is not None:
+            body["topic"] = topic
+        if query is not None:
+            body["query"] = query
+        return self._http.request("/v1/context", method="POST", body=body)
+
+    def http_stop(self) -> dict[str, Any]:
+        return self._http.request("/v1/stop", method="POST", body={})
 
     def ci(
         self,
