@@ -438,3 +438,81 @@ class InmemClient:
     def orch_models(self) -> dict[str, Any]:
         """Return the live orchestrator model pricing table (`GET /v1/orch/models`)."""
         return self._http.request("/v1/orch/models")
+
+    def intake_pack(
+        self,
+        *,
+        prompt: str,
+        session_id: Optional[str] = None,
+        cwd: Optional[str] = None,
+        harness: Optional[str] = None,
+        touched_files: Optional[Sequence[str]] = None,
+    ) -> dict[str, Any]:
+        """Run the 5-route Haru coding intake layer with rolling RAM state (`POST /v1/memory/intake/pack`)."""
+        body: dict[str, Any] = {"prompt": prompt}
+        if session_id is not None:
+            body["session_id"] = session_id
+        if cwd is not None:
+            body["cwd"] = cwd
+        if harness is not None:
+            body["harness"] = harness
+        if touched_files is not None:
+            body["touched_files"] = list(touched_files)
+        return self._http.request("/v1/memory/intake/pack", method="POST", body=body)
+
+    def intake_state(
+        self,
+        *,
+        session_id: Optional[str] = None,
+        cwd: Optional[str] = None,
+        topic: Optional[str] = None,
+        compact_state: Optional[str] = None,
+        touched_files: Optional[Sequence[str]] = None,
+        clear: bool = False,
+    ) -> dict[str, Any]:
+        """Update or clear a session's rolling last-compact Station RAM Memory (`POST /v1/memory/intake/state`)."""
+        body: dict[str, Any] = {}
+        if session_id is not None:
+            body["session_id"] = session_id
+        if cwd is not None:
+            body["cwd"] = cwd
+        if topic is not None:
+            body["topic"] = topic
+        if compact_state is not None:
+            body["compact_state"] = compact_state
+        if touched_files is not None:
+            body["touched_files"] = list(touched_files)
+        if clear:
+            body["clear"] = True
+        return self._http.request("/v1/memory/intake/state", method="POST", body=body)
+
+    def get_intake_states(
+        self,
+        *,
+        session_id: Optional[str] = None,
+        cwd: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Read shared rolling Station RAM Memory across active stations (`GET /v1/memory/intake/state`)."""
+        params: dict[str, str] = {}
+        if session_id:
+            params["session_id"] = session_id
+        if cwd:
+            params["cwd"] = cwd
+        qs = f"?{urllib.parse.urlencode(params)}" if params else ""
+        return self._http.request(f"/v1/memory/intake/state{qs}")
+
+    def intake_busy_route(
+        self,
+        *,
+        prompt: str,
+        session_id: Optional[str] = None,
+        cwd: Optional[str] = None,
+        active_orchestrator: bool = False,
+    ) -> dict[str, Any]:
+        """Smart Auto via Haru: classify a mid-turn follow-up as `steer` vs `queue` (`POST /v1/memory/intake/busy_route`)."""
+        body: dict[str, Any] = {"prompt": prompt, "active_orchestrator": active_orchestrator}
+        if session_id is not None:
+            body["session_id"] = session_id
+        if cwd is not None:
+            body["cwd"] = cwd
+        return self._http.request("/v1/memory/intake/busy_route", method="POST", body=body)

@@ -317,6 +317,26 @@ function startMockServer() {
         res.end(JSON.stringify({ ok: true, revoked: "dev-1" }));
         return;
       }
+      if (req.url === "/v1/memory/intake/pack" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, route: "code_locate", rewritten_request: body?.prompt }));
+        return;
+      }
+      if (req.url === "/v1/memory/intake/state" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, active_sessions: 1 }));
+        return;
+      }
+      if (req.url?.startsWith("/v1/memory/intake/state") && req.method === "GET") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, sessions: [{ session_id: "s-1", project: "watchman", compact_state: "Ready" }] }));
+        return;
+      }
+      if (req.url === "/v1/memory/intake/busy_route" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, action: "steer", priority: "front" }));
+        return;
+      }
       if (req.url?.startsWith("/v1/agents/peers")) {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ live: [{ session: "sess-1", idle_secs: 2 }] }));
@@ -724,6 +744,11 @@ describe("@incordai/sdk binary verification, InsiClient & IncodeClient", () => {
       assert.equal((await client.inbrowse.httpMarkdown()).text, "# Incord");
       assert.equal((await client.inbrowse.httpSocialSearch({ source: "github", query: "incord" })).source, "github");
       assert.equal((await client.inbrowse.httpClose()).tool, "browser_close");
+
+      assert.equal((await client.inmem.intakePack({ prompt: "fix bug", cwd: "/repo" })).route, "code_locate");
+      assert.equal((await client.inmem.intakeState({ session_id: "s-1", compact_state: "Ready" })).active_sessions, 1);
+      assert.equal(Array.isArray((await client.inmem.getIntakeStates({ cwd: "/repo" })).sessions), true);
+      assert.equal((await client.inmem.intakeBusyRoute({ prompt: "use ghost buttons" })).action, "steer");
 
       // Verify web-reader alias + incu/insbx bundle resolution without network calls
       const binDir = path.join(tmp, "bin");

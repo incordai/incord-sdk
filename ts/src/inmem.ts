@@ -527,4 +527,57 @@ export class InmemClient {
   orchModels(): Promise<Record<string, unknown>> {
     return this.http.request<Record<string, unknown>>("/v1/orch/models");
   }
+
+  /** Run the 5-route Haru coding intake layer with rolling RAM state (`POST /v1/memory/intake/pack`). */
+  intakePack(req: {
+    session_id?: string;
+    cwd?: string;
+    prompt: string;
+    harness?: string;
+    touched_files?: string[];
+  }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/intake/pack", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Update or clear a session's rolling last-compact Station RAM Memory (`POST /v1/memory/intake/state`). */
+  intakeState(req: {
+    session_id?: string;
+    cwd?: string;
+    topic?: string;
+    compact_state?: string;
+    touched_files?: string[];
+    clear?: boolean;
+  }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/intake/state", {
+      method: "POST",
+      body: req,
+    });
+  }
+
+  /** Read shared rolling Station RAM Memory across active coding stations (`GET /v1/memory/intake/state`). */
+  getIntakeStates(filter: { session_id?: string; cwd?: string } = {}): Promise<Record<string, unknown>> {
+    const params = new URLSearchParams();
+    if (filter.session_id) params.set("session_id", filter.session_id);
+    if (filter.cwd) params.set("cwd", filter.cwd);
+    const qs = params.toString();
+    return this.http.request<Record<string, unknown>>(
+      qs ? `/v1/memory/intake/state?${qs}` : "/v1/memory/intake/state",
+    );
+  }
+
+  /** Smart Auto via Haru: classify a mid-turn follow-up as `steer` vs `queue` (`POST /v1/memory/intake/busy_route`). */
+  intakeBusyRoute(req: {
+    session_id?: string;
+    cwd?: string;
+    prompt: string;
+    active_orchestrator?: boolean;
+  }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/intake/busy_route", {
+      method: "POST",
+      body: req,
+    });
+  }
 }

@@ -187,6 +187,18 @@ class _MockIncordHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/link/devices/d-1" and self.command == "DELETE":
             self._json(200, {"ok": True, "revoked": "d-1"})
             return
+        if self.path == "/v1/memory/intake/pack" and self.command == "POST":
+            self._json(200, {"ok": True, "route": "code_locate", "rewritten_request": (body or {}).get("prompt")})
+            return
+        if self.path == "/v1/memory/intake/state" and self.command == "POST":
+            self._json(200, {"ok": True, "active_sessions": 1})
+            return
+        if self.path.startswith("/v1/memory/intake/state") and self.command == "GET":
+            self._json(200, {"ok": True, "sessions": [{"session_id": "s-1", "project": "watchman"}]})
+            return
+        if self.path == "/v1/memory/intake/busy_route" and self.command == "POST":
+            self._json(200, {"ok": True, "action": "steer", "priority": "front"})
+            return
         if self.path.startswith("/v1/agents/peers"):
             self._json(200, {"live": [{"session": "sess-1", "idle_secs": 2}]})
             return
@@ -443,6 +455,11 @@ class IncordSdkTests(unittest.TestCase):
             self.assertEqual(client.inbrowse.http_markdown()["text"], "# Incord")
             self.assertEqual(client.inbrowse.http_social_search("github", "incord")["source"], "github")
             self.assertEqual(client.inbrowse.http_close()["tool"], "browser_close")
+
+            self.assertEqual(client.inmem.intake_pack(prompt="fix bug", cwd="/repo")["route"], "code_locate")
+            self.assertEqual(client.inmem.intake_state(session_id="s-1", compact_state="Ready")["active_sessions"], 1)
+            self.assertEqual(len(client.inmem.get_intake_states(cwd="/repo")["sessions"]), 1)
+            self.assertEqual(client.inmem.intake_busy_route(prompt="use ghost buttons")["action"], "steer")
 
             with tempfile.TemporaryDirectory() as tmp_str:
                 bin_dir = Path(tmp_str) / "bin"
