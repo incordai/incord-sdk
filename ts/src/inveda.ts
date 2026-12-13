@@ -39,6 +39,10 @@ export interface InvedaResearchRow {
   summary: string;
   date: string;
   source: string;
+  image?: string;
+  what?: string;
+  why?: string;
+  favicon?: string;
   metrics?: Record<string, unknown>;
 }
 

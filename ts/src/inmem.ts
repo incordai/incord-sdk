@@ -580,4 +580,12 @@ export class InmemClient {
       body: req,
     });
   }
+
+  /** Query the cross-database AI Knowledge Base across all 11 domains (`POST /v1/memory/dna/ai/kb/query`). */
+  queryAiKb(req: { query: string; domain?: string; limit?: number }): Promise<Record<string, unknown>> {
+    return this.http.request<Record<string, unknown>>("/v1/memory/dna/ai/kb/query", {
+      method: "POST",
+      body: req,
+    });
+  }
 }

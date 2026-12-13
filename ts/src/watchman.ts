@@ -190,6 +190,21 @@ export class WatchmanClient {
     return this.runRaw(jsonOutput ? ["setup", "--json"] : ["setup"], { timeoutMs: 300_000 });
   }
 
+  /** Disconnect coding agents & tracked git hooks, stop background services, and optionally restore untouched pre-install backups. */
+  uninstall(options?: {
+    restoreOriginals?: boolean;
+    removeData?: boolean;
+    dryRun?: boolean;
+    json?: boolean;
+  }) {
+    const args = ["uninstall"];
+    if (options?.restoreOriginals) args.push("--restore-originals");
+    if (options?.removeData) args.push("--remove-data");
+    if (options?.dryRun) args.push("--dry-run");
+    if (options?.json !== false) args.push("--json");
+    return this.runRaw(args, { timeoutMs: 120_000 });
+  }
+
   async run(prompt: string, options: WatchmanRunOptions = {}): Promise<WatchmanRunResult> {
     const args = [
       "run",

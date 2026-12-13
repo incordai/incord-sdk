@@ -199,6 +199,9 @@ class _MockIncordHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/memory/intake/busy_route" and self.command == "POST":
             self._json(200, {"ok": True, "action": "steer", "priority": "front"})
             return
+        if self.path == "/v1/memory/dna/ai/kb/query" and self.command == "POST":
+            self._json(200, {"ok": True, "domain": (body or {}).get("domain", "health"), "cards": [{"title": "Sleep hygiene"}]})
+            return
         if self.path.startswith("/v1/agents/peers"):
             self._json(200, {"live": [{"session": "sess-1", "idle_secs": 2}]})
             return
@@ -273,6 +276,9 @@ class IncordSdkTests(unittest.TestCase):
             self.assertTrue(client.inmem.agent_message(to="sess-1", text="Sync", cwd="/repo")["verified"])
             self.assertEqual(client.inmem.set_proxy_authority("/repo", 2)["level"], 2)
             self.assertEqual(client.inmem.orch_models()["models"][0]["id"], "gemini-4-hydrogen")
+            kb_res = client.inmem.query_ai_kb(query="sleep stress tip", domain="health", limit=2)
+            self.assertTrue(kb_res["ok"])
+            self.assertEqual(kb_res["cards"][0]["title"], "Sleep hygiene")
 
             # Embedded Inveda
             self.assertIn("equity", client.inveda.categories()["context_categories"])

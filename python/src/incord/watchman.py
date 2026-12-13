@@ -221,6 +221,26 @@ class WatchmanClient:
             args.append("--json")
         return self.run_raw(args, timeout=300.0)
 
+    def uninstall(
+        self,
+        *,
+        restore_originals: bool = False,
+        remove_data: bool = False,
+        dry_run: bool = False,
+        json_output: bool = True,
+    ) -> subprocess.CompletedProcess[str]:
+        """Disconnect coding agents & git hooks, stop background services, and optionally restore untouched pre-install backups."""
+        args = ["uninstall"]
+        if restore_originals:
+            args.append("--restore-originals")
+        if remove_data:
+            args.append("--remove-data")
+        if dry_run:
+            args.append("--dry-run")
+        if json_output:
+            args.append("--json")
+        return self.run_raw(args, timeout=120.0)
+
     def run(
         self,
         prompt: str,

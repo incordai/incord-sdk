@@ -516,3 +516,18 @@ class InmemClient:
         if cwd is not None:
             body["cwd"] = cwd
         return self._http.request("/v1/memory/intake/busy_route", method="POST", body=body)
+
+    def query_ai_kb(
+        self,
+        *,
+        query: str,
+        domain: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> dict[str, Any]:
+        """Query the cross-database AI Knowledge Base (business, finance, health, psychology, coaching, jokes) (`POST /v1/memory/dna/ai/kb/query`)."""
+        body: dict[str, Any] = {"query": query}
+        if domain is not None:
+            body["domain"] = domain
+        if limit is not None:
+            body["limit"] = int(limit)
+        return self._http.request("/v1/memory/dna/ai/kb/query", method="POST", body=body)

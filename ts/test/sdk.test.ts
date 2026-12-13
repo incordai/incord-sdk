@@ -337,6 +337,11 @@ function startMockServer() {
         res.end(JSON.stringify({ ok: true, action: "steer", priority: "front" }));
         return;
       }
+      if (req.url === "/v1/memory/dna/ai/kb/query" && req.method === "POST") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, domain: body?.domain ?? "health", cards: [{ title: "Sleep hygiene" }] }));
+        return;
+      }
       if (req.url?.startsWith("/v1/agents/peers")) {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ live: [{ session: "sess-1", idle_secs: 2 }] }));
@@ -517,6 +522,9 @@ describe("@incordai/sdk HTTP engines (Inmem, Inveda, Incode pool) & resilience",
       assert.equal(authLvl.level, 2);
       const orchModels = await client.inmem.orchModels();
       assert.ok(Array.isArray(orchModels.models));
+      const aiKb = await client.inmem.queryAiKb({ query: "sleep stress tip", domain: "health", limit: 2 });
+      assert.equal(aiKb.ok, true);
+      assert.equal((aiKb.cards as Array<{ title: string }>)[0]?.title, "Sleep hygiene");
 
       // Embedded Inveda
       const cats = await client.inveda.categories();
